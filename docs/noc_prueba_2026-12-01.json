@@ -1,0 +1,28 @@
+{
+  "origen": "Prueba controlada desde la PC; no desde la Raspberry",
+  "enviado_en": "2026-12-01T19:50:44.612402+00:00",
+  "host": "57.165.34.9",
+  "puerto": 5000,
+  "transporte": "tcp",
+  "cuenta": "0001",
+  "particion": "0999",
+  "zona_solicitada": "999",
+  "receptor": "0",
+  "codigo": "RP",
+  "secuencia": 9807,
+  "marcador": "PRUEBA PILOTO-02 Z999 647EDF15",
+  "confirmado_sia": true,
+  "visible_en_api": true,
+  "ack_ascii": "\n49470014\"ACK\"9807R0L0#0001[]\r",
+  "evento_api": {
+    "received_at": "2026-12-01T19:51:01.859132+00:00",
+    "account_id": "0001",
+    "event_code": "RP",
+    "raw_event": "\"SIA-DCS\"9807R0L0#0001[#0001|Nri0999/RP999][SPRUEBA PILOTO-02 Z999 647EDF15]_19:50:44,12-01-2026",
+    "event_type": "TEST",
+    "status": "OK",
+    "source": "SIA",
+    "zone": "999",
+    "detail": "Automatic communication test report"
+  }
+}

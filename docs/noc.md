@@ -1,10 +1,14 @@
 # Preparación del adaptador NOC
 
 Esta etapa permite observar alarmas reales y preparar propuestas SIA-DCS
-localmente. **No implementa transporte SIA ni envía alarmas a la central.**
+localmente. **`tools/noc.py` no envía alarmas a la central.**
 El cliente MQTT opcional solo se suscribe. CamDetector y EmisorNodo siguen
 funcionando con sus servicios actuales. No hay que reiniciarlos ni reinstalar
 sus dependencias.
+
+La herramienta separada `tools/noc_prueba.py` sí envía una señal real y puntual
+de test RP, verifica su ACK y comprueba su aparición en la API. Se describe
+abajo. No conecta automáticamente las detecciones con el receptor SIA.
 
 ## Situación comprobada el 1 de diciembre de 2026
 
@@ -19,7 +23,8 @@ sus dependencias.
   estas pruebas.
 - `/api/health` anunciaba un receptor en puerto 5000, cuenta `0001`, sin cifrado
   SIA. Esto no acredita TCP/UDP, acceso externo, una cuenta asignada a nuestra
-  Raspberry ni interoperabilidad. No se envió ninguna señal de prueba al NOC.
+  Raspberry ni interoperabilidad. La prueba TCP posterior, descrita abajo,
+  sí verificó ACK y aparición en la API usando parámetros provisionales.
 
 La arquitectura futura propuesta es:
 
@@ -127,7 +132,7 @@ debe acordarse con el NOC antes de transmitir.
 - Las tramas de laboratorio usan ASCII, secuencia persistente 0001–9999,
   CRC-16/ARC, longitud del cuerpo y timestamp UTC. La zona se codifica después
   del código (por ejemplo BA003); la partición `ri0001` es otro dato.
-- No hay envío SIA TCP/UDP, cifrado AES, comprobación de ACK, reintentos de entrega,
+- El observador `tools/noc.py` no tiene envío SIA TCP/UDP, cifrado AES, comprobación de ACK, reintentos de entrega,
   supervisión NULL ni restauraciones automáticas en esta etapa. El parser de
   laboratorio comprueba delimitadores, longitud y CRC; no es un receptor SIA completo.
 - El fin de Motion Detect no demuestra que hayan salido todas las personas;
@@ -182,3 +187,69 @@ seguridad acordados, acceso de lectura MQTT, acuses, reintentos y control de
 duplicados del receptor. En los ejemplos observados de la API aparecía BA003
 pero `zone=1`; debe comprobarse cómo interpreta zona y partición antes de integrar.
 La API HTTP y sus permisos también requieren definición para uso operativo.
+
+## Prueba real de conexión SIA (1 de diciembre de 2026)
+
+Se probó contra el receptor facilitado, con autorización de pruebas. Desde la
+PC se obtuvo un ACK válido y una señal visible como **TEST / OK** en la API.
+La evidencia está en [noc_prueba_2026-12-01.json](noc_prueba_2026-12-01.json).
+
+| Parámetro provisional | Valor probado |
+|---|---|
+| Destino | 57.165.34.9:5000 |
+| Transporte | TCP confirmado; UDP no respondió a una prueba de supervisión |
+| Cuenta | 0001, compartida con el receptor de laboratorio |
+| Receptor / prefijo | R0 / L0 |
+| Partición | 0999 |
+| Zona del código | 999 |
+| Código | RP, prueba automática de comunicación |
+| Texto adicional | PRUEBA PILOTO-02 y un marcador único |
+
+Dos particularidades se comprobaron en el receptor:
+
+1. Si se omite R, genera un ACK con el texto literal `None` donde iría el
+   número de receptor. Incluir **R0** devuelve un ACK válido. El cliente no
+   acepta el ACK defectuoso como éxito.
+2. La API toma `zone` del campo `ri` (partición). Con `ri0001/RP999` mostró
+   zona 1; con **ri0999/RP999** mostró zona 999. Igualar ambos valores mantiene
+   esta prueba separada visualmente de la zona 1 del panel. Es una adaptación
+   al receptor actual, no una asignación operativa ni una definición general
+   de zona en SIA.
+
+Para repetir la prueba **desde la Raspberry**, actualizar la rama y ejecutar:
+
+```bash
+cd ~/EdgeSecurityCam
+git pull --ff-only origin RaspInstall
+.venv/bin/python tools/noc_prueba.py --texto "PRUEBA PILOTO-02 RASPBERRY"
+```
+
+Este comando **envía una señal RP real al receptor de pruebas**. No envía BA,
+no borra señales y no activa un servicio permanente. Cada ejecución es un test
+nuevo, con secuencia entre 9000 y 9999 y marcador aleatorio propio. El texto
+admite hasta 80 caracteres ASCII incluyendo el marcador, sin corchetes.
+
+Comprobar que devuelve `confirmado_sia=true` y `visible_en_api=true`. Los
+resultados y sus tramas/ACK se guardan en `logs/noc/pruebas/AAAA-MM-DD.jsonl`.
+Un ACK solo no garantiza que el evento esté visible en la API; se informa
+por separado y se termina con código 2 si no se puede verificar esa parte.
+El texto adicional queda preservado en `raw_event`; la API no lo convierte
+actualmente en campos propios de identidad facial.
+
+Para una prueba solo de supervisión (puede no aparecer en la lista de eventos):
+
+```bash
+.venv/bin/python tools/noc_prueba.py --tipo null --api -
+```
+
+Se puede elegir `--host`, `--puerto`, `--transporte tcp|udp`, `--cuenta`,
+`--zona`, `--particion`, `--receptor`, `--api`, `--timeout` y `--intentos`.
+Por defecto se realiza **un solo intento**. Los reintentos opcionales (máximo 3)
+conservan trama y secuencia. CRC, longitud, cuenta y secuencia del ACK se
+comprueban; NAK, DUH y respuestas mal formadas se consideran rechazo.
+
+La prueba desde PC no demuestra conectividad desde la Raspberry ni entrega
+continua. Para conectar alarmas reales y resultados faciales queda implementar
+la cola de entrega, su recuperación, correlación, política y restauraciones;
+los parámetros definitivos siguen pendientes. Las marcas del emisor MQTT
+existente y la base de detección no se modifican.

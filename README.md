@@ -52,6 +52,10 @@ preparar propuestas SIA con deduplicación y registro diario. Es una etapa de
 **simulación local**: no envía señales al receptor. La demo y la lectura SQLite
 no requieren paquetes nuevos. Ver [guía NOC](docs/noc.md).
 
+`tools/noc_prueba.py` realiza una **prueba SIA real y puntual**, comprueba el
+ACK y busca la señal en la API. Usa código de test RP, cuenta y zona provisionales;
+es independiente del observador y no activa el envío automático de alarmas.
+
 ## Uso directo
 
 ```powershell

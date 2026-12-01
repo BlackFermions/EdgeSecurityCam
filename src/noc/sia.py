@@ -41,7 +41,8 @@ def unpack(frame: bytes) -> str:
 
 
 def event_frame(account: str, sequence: int, zone: str, when: datetime,
-                code: str = "BA", partition: str = "0001", prefix: str = "0") -> bytes:
+                code: str = "BA", partition: str = "0001", prefix: str = "0",
+                text: str = "", receiver: str = "") -> bytes:
     if not re.fullmatch(r"[0-9A-Fa-f]{3,16}", account):
         raise ValueError("La cuenta SIA requiere 3 a 16 caracteres hexadecimales")
     if type(sequence) is not int or not 1 <= sequence <= 9999:
@@ -52,12 +53,25 @@ def event_frame(account: str, sequence: int, zone: str, when: datetime,
         raise ValueError("La partición requiere 1 a 4 dígitos")
     if not re.fullmatch(r"[0-9A-Fa-f]{1,6}", prefix):
         raise ValueError("Prefijo SIA incorrecto")
+    if receiver and not re.fullmatch(r"[0-9A-Fa-f]{1,6}", receiver):
+        raise ValueError("Número de receptor SIA incorrecto")
     if not re.fullmatch(r"[A-Z]{2}", code):
         raise ValueError("Código SIA incorrecto")
     if when.tzinfo is None or when.utcoffset() is None:
         raise ValueError("La fecha debe tener zona horaria")
+    if len(text) > 80 or any(ord(c) < 32 or ord(c) > 126 or c in "[]" for c in text):
+        raise ValueError("El texto SIA admite hasta 80 caracteres ASCII imprimibles sin corchetes")
     stamp = when.astimezone(timezone.utc).strftime("_%H:%M:%S,%m-%d-%Y")
     account = account.upper()
-    body = (f'"SIA-DCS"{sequence:04d}L{prefix.upper()}#{account}'
-            f'[#{account}|Nri{partition}/{code}{zone.zfill(3)}]{stamp}')
+    destination = "R" + receiver.upper() if receiver else ""
+    body = (f'"SIA-DCS"{sequence:04d}{destination}L{prefix.upper()}#{account}'
+            f'[#{account}|Nri{partition}/{code}{zone.zfill(3)}]'
+            f'{"[S" + text + "]" if text else ""}{stamp}')
     return pack(body)
+
+
+def null_frame(account: str, when: datetime, prefix: str = "0", receiver: str = "") -> bytes:
+    event_frame(account, 1, "001", when, prefix=prefix, receiver=receiver)
+    stamp = when.astimezone(timezone.utc).strftime("_%H:%M:%S,%m-%d-%Y")
+    destination = "R" + receiver.upper() if receiver else ""
+    return pack(f'"NULL"0000{destination}L{prefix.upper()}#{account.upper()}[]{stamp}')

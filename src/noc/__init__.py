@@ -1,1 +1,1 @@
-"""Preparación y observación local de alarmas NOC; sin envío SIA externo."""
+"""Observación local de alarmas NOC y transporte para pruebas SIA explícitas."""
