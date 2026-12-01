@@ -1,4 +1,4 @@
-# Preparación del adaptador NOC
+# Integración de pruebas con el NOC
 
 Esta etapa permite observar alarmas reales y preparar propuestas SIA-DCS
 localmente. **`tools/noc.py` no envía alarmas a la central.**
@@ -8,7 +8,115 @@ sus dependencias.
 
 La herramienta separada `tools/noc_prueba.py` sí envía una señal real y puntual
 de test RP, verifica su ACK y comprueba su aparición en la API. Se describe
-abajo. No conecta automáticamente las detecciones con el receptor SIA.
+abajo. Para conectar automáticamente las detecciones y los resultados faciales,
+usar el servicio independiente `tools/noc_enviar.py` descrito a continuación.
+
+## Envío automático de alarmas y reconocimiento facial
+
+El piloto conecta la cámara **192.168.100.109** con el receptor TCP
+**57.165.34.9:5000**, cuenta provisional **0001**, **zona 010**, partición
+**0010**, R0/L0. Todas las señales se clasifican como **RP / TEST / OK**;
+la web puede mostrar la zona como **10**, sin ceros iniciales.
+
+```text
+CamDetector -> SQLite (solo lectura) -> cola NOC propia -> SIA TCP -> receptor
+                    |
+                    +-> EmisorNodo -> MQTT (servicio existente)
+```
+
+Se envía una señal por alarma con veredicto `confirmada`. El reconocimiento
+puede terminar después: cuando una trayectoria asociada a esa alarma alcanza
+`identificada` o `desconocida`, se envía una actualización con la misma
+referencia `A=`. El vínculo procede de `persona_track.alarma_id`, no de la
+proximidad de las horas ni del candidato más parecido. Una trayectoria sin
+ese vínculo no genera una actualización facial en este piloto.
+
+Ejemplo de los textos adicionales conservados en `raw_event`:
+
+```text
+piloto-02 A=123456abcdef PERSONA R=pendiente
+piloto-02 A=123456abcdef P=1234abcd R=I N=Brayan S=0.63
+```
+
+`R=I` significa identidad confirmada por CamDetector; `R=D`, desconocida.
+`S=` es la similitud facial, no una probabilidad. `P=` distingue trayectorias
+dentro de una alarma. Un rostro pendiente o un candidato que aún no reúne
+los votos necesarios **no se envía como nombre confirmado ni como desconocido**.
+Cambios de similitud sin cambio de identidad no generan otra señal. Una
+alarma puede tener varias trayectorias de la misma persona física; este
+adaptador conserva esas asociaciones y no corrige la fragmentación del tracker.
+
+La API actual guarda estos datos en el texto de la trama: **no ofrece campos
+estructurados de nombre o estado facial**. Los nombres se transliteran a ASCII
+y pueden abreviarse para respetar los 80 caracteres del texto; el registro
+local conserva el nombre completo y los identificadores de origen. No se
+transmiten imágenes ni la galería.
+
+### Instalar en la Raspberry
+
+Desde la sesión SSH habitual, sin `sudo` delante de `bash`:
+
+```bash
+cd ~/EdgeSecurityCam
+git pull --ff-only origin RaspInstall
+bash tools/instalar_noc_envio.sh
+```
+
+El instalador copia `config/noc_envio.example.toml` como
+`config/noc_envio.toml` si no existe, comprueba la base y crea el servicio
+**camdetector-noc.service**, habilitado al arrancar. Pide la contraseña de sudo
+para registrar ese servicio. No instala paquetes ni reinicia CamDetector o
+EmisorNodo. La configuración real queda ignorada por Git.
+
+**La primera activación omite las alarmas ya confirmadas del historial**.
+Desde entonces recupera cambios durante interrupciones del servicio y conserva
+entregas pendientes tras reinicios. No borrar `data/noc_envio.sqlite` si se
+quiere conservar ese punto de inicio y la cola.
+
+```bash
+journalctl -u camdetector-noc -f -n 15 --no-pager
+.venv/bin/python tools/noc_enviar.py --estado
+tail -n 10 "logs/noc/envio/$(TZ=America/Lima date +%F).jsonl"
+```
+
+Ctrl+C termina el seguimiento del diario, no el servicio. Para detener los
+envíos: `sudo systemctl stop camdetector-noc`.
+
+### Entrega, recuperación y límites
+
+- Consulta SQLite cada dos segundos, sin cargar modelos de IA. No cambia la
+  base de CamDetector ni sus marcas `enviado`/`sync_enviado`. El consumo añadido
+  debe medirse en la Raspberry; no se ha medido allí durante el desarrollo.
+- La cola propia `data/noc_envio.sqlite` guarda secuencia, contenido, intentos,
+  trama y ACK. Los registros diarios de intentos se añaden en
+  `logs/noc/envio/AAAA-MM-DD.jsonl`, usando la fecha de Perú.
+- Se comprueban CRC, longitud, cuenta y secuencia del ACK. Una actualización
+  facial espera el ACK de su alarma. `confirmado_sia=true` acredita ese acuse,
+  no una consulta posterior a la API; el servicio no consulta HTTP por evento.
+- Los fallos de red se reintentan a los 5, 10, 20… segundos hasta un máximo de
+  300 segundos entre intentos. Se conserva la secuencia y el contenido lógico;
+  se actualiza la hora UTC de la trama al reintentar. Un ACK perdido o una
+  interrupción después de la recepción puede producir una repetición en el
+  NOC: la entrega no garantiza unicidad en el receptor. La referencia `A=`
+  permite relacionar esos registros.
+- NAK, DUH y ACK inválidos dejan la entrega como `rechazada`, con su motivo,
+  sin repetirla automáticamente. Después de resolver el motivo:
+  `.venv/bin/python tools/noc_enviar.py --reintentar-rechazadas`.
+- El perfil guarda una cámara por zona. Cambiar cuenta, zona, origen o receptor
+  exige otra ruta de cola para evitar enviar pendientes al destino equivocado.
+  Un cambio de instancia de CamDetector también se detiene con error visible.
+- No hay BA, restauración BR ni supervisión periódica NULL automática. La
+  política operativa y las asignaciones definitivas siguen pendientes del NOC.
+
+Comprobación sin enviar: `.venv/bin/python tools/noc_enviar.py --comprobar`.
+La exclusión de proceso evita dos emisores simultáneos sobre la misma cola.
+
+La prueba controlada desde PC del 1 de diciembre verificó dos RP sintéticos:
+alarma pendiente y posterior identidad `PRUEBA FACIAL`, con la misma referencia,
+ACK válido y ambos visibles como TEST/OK en zona 10. Evidencia:
+[noc_envio_prueba_2026-12-01.json](noc_envio_prueba_2026-12-01.json).
+Esto valida el recorrido del adaptador al receptor; queda comprobar el servicio
+con detecciones reales una vez instalado en la Raspberry.
 
 ## Situación comprobada el 1 de diciembre de 2026
 
@@ -26,14 +134,14 @@ abajo. No conecta automáticamente las detecciones con el receptor SIA.
   Raspberry ni interoperabilidad. La prueba TCP posterior, descrita abajo,
   sí verificó ACK y aparición en la API usando parámetros provisionales.
 
-La arquitectura futura propuesta es:
+Una posible arquitectura centralizada posterior es:
 
 ```text
 CamDetector -> SQLite -> EmisorNodo -> broker MQTT -> adaptador SIA -> receptor NOC
                                           |
                                     observador MQTT
 
-Prueba disponible ahora, sin acceso al broker:
+Observación local disponible sin acceso al broker (sin envío):
 SQLite (solo lectura) -> observador local -> registro y propuesta SIA
 ```
 
@@ -122,7 +230,7 @@ El código `BA` es una propuesta de laboratorio, no una decisión de armar o
 disparar alarmas de intrusión ante cualquier presencia. La política operativa
 debe acordarse con el NOC antes de transmitir.
 
-## Deduplicación y alcance
+## Deduplicación y alcance del observador de simulación
 
 - Se usa `(nodo, instancia, alarma_id)` como identidad, no el ID de publicación
   ni la etiqueta `Persona N`. Las repeticiones MQTT, actualizaciones de una misma
@@ -170,25 +278,28 @@ También acepta un archivo JSONL de mensajes con `topic` y `payload`:
 ## Validaciones y pendientes de integración
 
 ```bash
-.venv/bin/python -m unittest tests.test_noc
+.venv/bin/python -m unittest tests.test_noc tests.test_noc_transport tests.test_noc_delivery
 ```
 
 Las pruebas cubren un vector independiente de CRC-16/ARC, una trama ACK pública,
 zonas y UTC, validación de entradas, persistencia de deduplicación, cuenta/zona
 pendientes, lectura SQLite y preservación de las marcas del emisor. Las pruebas
 de suscripción utilizan un cliente simulado, sin conectarse a la central.
+Las pruebas de entrega cubren el arranque sin historial, correlación facial,
+candidatos pendientes, cambios de identidad, reintentos persistentes, orden de
+acuse, rechazo visible, exclusión de emisor y preservación de la base fuente.
 
 Referencias de formato: [SIA DC-09](https://www.securityindustry.org/industry-standards/dc-09-2026/),
 [documento DC-09-2021 de SIA, copia publicada](https://tecnologiasegura.co/wp-content/uploads/2024/03/SIA.pdf),
 [vector ACK de Swissdotnet](https://github.com/Swissdotnet/sia-dc-09-library/blob/main/sia-dc-09-parsing/src/test/java/ch/swissdotnet/siadc09/tests/SerializationStandardTest.java).
 El encoder es una implementación propia; no incorpora código de esa biblioteca.
 
-Para la entrega real faltan: transporte y puerto públicos, cuenta asignada,
-zonas/particiones, códigos y política de activación/restauración, formato y
-seguridad acordados, acceso de lectura MQTT, acuses, reintentos y control de
-duplicados del receptor. En los ejemplos observados de la API aparecía BA003
-pero `zone=1`; debe comprobarse cómo interpreta zona y partición antes de integrar.
-La API HTTP y sus permisos también requieren definición para uso operativo.
+El piloto automático ya implementa transporte TCP, acuses y reintentos usando
+la fuente SQLite. Para uso operativo quedan por acordar cuenta, zonas y
+particiones definitivas, política de activación/restauración, seguridad y
+control de duplicados del receptor. Una migración del adaptador al broker
+central también necesita permisos de lectura MQTT. La API HTTP y sus permisos
+requieren definición para uso operativo.
 
 ## Prueba real de conexión SIA (1 de diciembre de 2026)
 
@@ -257,7 +368,8 @@ conservan trama y secuencia. CRC, longitud, cuenta y secuencia del ACK se
 comprueban; NAK, DUH y respuestas mal formadas se consideran rechazo.
 
 La prueba desde PC no demuestra conectividad desde la Raspberry ni entrega
-continua. Para conectar alarmas reales y resultados faciales queda implementar
-la cola de entrega, su recuperación, correlación, política y restauraciones;
-los parámetros definitivos siguen pendientes. Las marcas del emisor MQTT
-existente y la base de detección no se modifican.
+continua. El servicio descrito al principio conecta alarmas y resultados
+faciales con su propia cola; su instalación y prueba con la cámara real se
+realizan en la Raspberry. Los parámetros definitivos y la política operativa
+siguen pendientes. Las marcas del emisor MQTT existente y la base de detección
+no se modifican.

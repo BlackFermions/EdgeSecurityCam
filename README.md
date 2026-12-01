@@ -45,7 +45,15 @@ bash raspberry/instalar.sh --servicio --camara 192.168.100.109
 
 El registro (`logs/camdetector.log`) rota solo: 10 archivos de 5 MB como máximo.
 
-## Preparación de integración con el NOC
+## Integración de pruebas con el NOC
+
+`tools/noc_enviar.py` conecta automáticamente las alarmas confirmadas y sus
+resultados faciales con el receptor SIA del piloto, como **RP / TEST en zona
+010**. Conserva una cola propia con ACK y reintentos; lee SQLite sin modificar
+las marcas del emisor MQTT. Los nombres confirmados se incluyen en el texto de
+la trama. Instalar en la Raspberry con `bash tools/instalar_noc_envio.sh`.
+La primera activación omite las alarmas ya confirmadas del historial.
+Ver instalación, registros y alcance en la [guía NOC](docs/noc.md).
 
 `tools/noc.py` permite observar alarmas confirmadas desde SQLite o MQTT y
 preparar propuestas SIA con deduplicación y registro diario. Es una etapa de

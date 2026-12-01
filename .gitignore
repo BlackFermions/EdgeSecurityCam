@@ -2,6 +2,7 @@
 claves.txt
 config/camdetector.toml
 config/noc.toml
+config/noc_envio.toml
 data/
 logs/
 capturas/

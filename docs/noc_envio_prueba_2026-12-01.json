@@ -1,0 +1,43 @@
+{
+  "prueba": "Dos eventos sintéticos desde PC, sin cámara real ni base de Raspberry",
+  "verificado_en": "2026-12-01T20:14:21.377+00:00",
+  "cuenta": "0001",
+  "zona": "010",
+  "referencia_compartida": "3b998bee1c05",
+  "eventos": [
+    {
+      "tipo": "persona_confirmada",
+      "texto": "LAB-PILOTO-02 A=3b998bee1c05 PERSONA R=pendiente",
+      "confirmado_sia": true,
+      "visible_en_api": true,
+      "evento_api": {
+        "received_at": "2026-12-01T20:14:37.085847+00:00",
+        "account_id": "0001",
+        "event_code": "RP",
+        "raw_event": "\"SIA-DCS\"5001R0L0#0001[#0001|Nri0010/RP010][SLAB-PILOTO-02 A=3b998bee1c05 PERSONA R=pendiente]_20:14:19,12-01-2026",
+        "event_type": "TEST",
+        "status": "OK",
+        "source": "SIA",
+        "zone": "10",
+        "detail": "Automatic communication test report"
+      }
+    },
+    {
+      "tipo": "identificacion_facial",
+      "texto": "LAB-PILOTO-02 A=3b998bee1c05 P=a43e054f R=I N=PRUEBA FACIAL S=0.88",
+      "confirmado_sia": true,
+      "visible_en_api": true,
+      "evento_api": {
+        "received_at": "2026-12-01T20:14:37.415956+00:00",
+        "account_id": "0001",
+        "event_code": "RP",
+        "raw_event": "\"SIA-DCS\"5002R0L0#0001[#0001|Nri0010/RP010][SLAB-PILOTO-02 A=3b998bee1c05 P=a43e054f R=I N=PRUEBA FACIAL S=0.88]_20:14:20,12-01-2026",
+        "event_type": "TEST",
+        "status": "OK",
+        "source": "SIA",
+        "zone": "10",
+        "detail": "Automatic communication test report"
+      }
+    }
+  ]
+}

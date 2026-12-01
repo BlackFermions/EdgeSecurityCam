@@ -1,0 +1,27 @@
+# Piloto: envío REAL de detecciones al receptor, clasificadas RP / TEST.
+# No activa códigos de intrusión BA ni restauraciones BR.
+[nodo]
+id = "piloto-02"
+camara = "192.168.100.109"
+base = "data/camdetector.db"
+
+[receptor]
+host = "57.165.34.9"
+puerto = 5000
+transporte = "tcp"
+cuenta = "0001"
+zona = "010"
+particion = "0010"
+prefijo = "0"
+numero = "0"
+
+[envio]
+intervalo_s = 2.0
+timeout_s = 3.0
+reintento_s = 5.0
+reintento_max_s = 300.0
+max_por_ciclo = 3
+
+[registro]
+estado = "data/noc_envio.sqlite"
+carpeta = "logs/noc/envio"
