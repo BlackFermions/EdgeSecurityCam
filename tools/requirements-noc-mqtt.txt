@@ -1,0 +1,2 @@
+# Solo para la entrada MQTT opcional de tools/noc.py.
+paho-mqtt>=2.1,<3

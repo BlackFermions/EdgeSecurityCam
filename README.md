@@ -45,6 +45,13 @@ bash raspberry/instalar.sh --servicio --camara 192.168.100.109
 
 El registro (`logs/camdetector.log`) rota solo: 10 archivos de 5 MB como máximo.
 
+## Preparación de integración con el NOC
+
+`tools/noc.py` permite observar alarmas confirmadas desde SQLite o MQTT y
+preparar propuestas SIA con deduplicación y registro diario. Es una etapa de
+**simulación local**: no envía señales al receptor. La demo y la lectura SQLite
+no requieren paquetes nuevos. Ver [guía NOC](docs/noc.md).
+
 ## Uso directo
 
 ```powershell

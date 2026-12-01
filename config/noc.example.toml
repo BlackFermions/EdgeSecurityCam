@@ -1,0 +1,23 @@
+# Preparación LOCAL. Esta herramienta no transmite señales SIA al NOC.
+# Copiar como config/noc.toml; cuenta y zona quedan vacías hasta su asignación.
+[nodo]
+id = "piloto-02"
+
+[sia]
+cuenta = ""
+particion = "0001"
+prefijo = "0"
+codigo = "BA"             # propuesta para laboratorio; acordar política con NOC
+
+[camaras."192.168.100.109"]
+zona = ""
+
+# Opcional: entrada MQTT de SOLO LECTURA, con permisos de suscripción.
+# No se necesitan certificados para observar SQLite en la Raspberry.
+# Rutas relativas a la raíz del proyecto; no se copia ni cambia EmisorNodo.
+[mqtt]
+broker = "datosseguridad.stpingenieria.com.pe"
+puerto = 8883
+ca = ""
+certificado = ""
+clave = ""

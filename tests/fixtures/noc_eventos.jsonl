@@ -1,0 +1,5 @@
+{"topic":"noc/v1/piloto-02/evento/alarma_inicio","payload":{"v":1,"nodo":"piloto-02","tipo":"alarma_inicio","datos":{"alarma_id":"demo-alarma-1"}}}
+{"topic":"noc/v1/piloto-02/evento/veredicto","payload":{"v":1,"nodo":"piloto-02","instancia":"laboratorio","id":"publicacion-demo-1","tipo":"veredicto","ocurrido_en":"2026-12-01T18:00:00.000+00:00","datos":{"alarma_id":"demo-alarma-1","camara":"192.168.100.109","veredicto":"confirmada"}}}
+{"topic":"noc/v1/piloto-02/evento/veredicto","payload":{"v":1,"nodo":"piloto-02","instancia":"laboratorio","id":"publicacion-demo-repetida","tipo":"veredicto","ocurrido_en":"2026-12-01T18:00:01.000+00:00","datos":{"alarma_id":"demo-alarma-1","camara":"192.168.100.109","veredicto":"confirmada"}}}
+{"topic":"noc/v1/piloto-02/evento/veredicto","payload":{"v":1,"nodo":"piloto-02","instancia":"laboratorio","tipo":"veredicto","ocurrido_en":"2026-12-01T18:01:00.000+00:00","datos":{"alarma_id":"demo-descartada","camara":"192.168.100.109","veredicto":"descartada"}}}
+{"topic":"noc/v1/piloto-02/evento/rostro","payload":{"v":1,"nodo":"piloto-02","tipo":"rostro","datos":{"estado":"pendiente"}}}

@@ -1,6 +1,7 @@
 # Credenciales y datos locales del nodo
 claves.txt
 config/camdetector.toml
+config/noc.toml
 data/
 logs/
 capturas/
