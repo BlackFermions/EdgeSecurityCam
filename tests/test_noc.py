@@ -181,10 +181,11 @@ class NocPreviewTests(unittest.TestCase):
         finally:
             store.close()
 
-    def test_config_empty_mapping_supported_and_typos_rejected(self):
+    def test_config_pending_account_with_test_zone_and_typos_rejected(self):
         config = Config.load(ROOT / "config/noc.example.toml")
         self.assertEqual(config.account, "")
-        self.assertEqual(config.zones["192.168.100.109"], "")
+        self.assertEqual(config.zones["192.168.100.109"], "010")
+        self.assertEqual(config.partition, "0010")
         path = self.root / "config.toml"
         for text in ('[sia]\ncuneta="0001"', '[sia]\ncuenta=1',
                      '[camaras."a"]\nzona=3', '[sia]\ncuenta="0001\\r"',

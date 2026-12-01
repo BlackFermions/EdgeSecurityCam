@@ -17,11 +17,11 @@ NOW = datetime(2026, 12, 1, 19, 50, tzinfo=timezone.utc)
 
 class NocTransportTests(unittest.TestCase):
     def test_explicit_receiver_avoids_none_and_extended_text_is_framed(self):
-        frame = event_frame("0001", 9001, "999", NOW, code="RP", partition="0999",
+        frame = event_frame("0001", 9001, "010", NOW, code="RP", partition="0010",
                             text="PRUEBA PILOTO-02", receiver="0")
         body = unpack(frame)
         self.assertIn('"SIA-DCS"9001R0L0#0001', body)
-        self.assertIn("Nri0999/RP999][SPRUEBA PILOTO-02]", body)
+        self.assertIn("Nri0010/RP010][SPRUEBA PILOTO-02]", body)
         self.assertIn('"NULL"0000R0L0#0001[]', unpack(null_frame("0001", NOW, receiver="0")))
 
     def test_extended_text_cannot_inject_fields_or_controls(self):
@@ -141,7 +141,8 @@ class NocTransportTests(unittest.TestCase):
             self.assertTrue(record["confirmado_sia"])
             self.assertFalse(record["visible_en_api"])
             self.assertEqual(record["codigo"], "RP")
-            self.assertEqual(record["particion"], "0999")
+            self.assertEqual(record["particion"], "0010")
+            self.assertEqual(record["zona_solicitada"], "010")
 
 
 if __name__ == "__main__":

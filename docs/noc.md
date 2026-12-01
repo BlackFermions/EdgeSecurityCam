@@ -106,9 +106,11 @@ la propuesta y antes de escribir el archivo diario.
 ## Cuenta y zonas
 
 El archivo real opcional es `config/noc.toml` (ignorado por Git). Si no existe,
-se usa `config/noc.example.toml`. La plantilla deja cuenta y zona vacías:
-el registro resultante será `pendiente_config`, sin trama. No utiliza por
-defecto la cuenta 0001 del receptor ni inventa una asignación para nuestra Pi.
+se usa `config/noc.example.toml`. La plantilla usa la zona de prueba **010**
+y partición **0010** elegidas por el usuario; deja la cuenta vacía. El registro
+resultante será `pendiente_config`, sin trama. El observador no utiliza por
+defecto la cuenta 0001 del receptor. La herramienta de prueba real sí usa
+esa cuenta provisional de laboratorio.
 
 Cuando exista una asignación se puede copiar la plantilla y editarla. La
 herramienta seguirá siendo exclusivamente de simulación aun con esos datos.
@@ -215,6 +217,12 @@ Dos particularidades se comprobaron en el receptor:
    esta prueba separada visualmente de la zona 1 del panel. Es una adaptación
    al receptor actual, no una asignación operativa ni una definición general
    de zona en SIA.
+
+La prueba inicial de la tabla anterior utilizó zona 999. La configuración
+actual, elegida después por el usuario, es **zona 010 y partición 0010**.
+La API puede mostrarla como **10**, sin ceros iniciales; la trama mantiene
+`ri0010/RP010`. Una configuración local existente `config/noc.toml` conserva
+sus propios valores y tiene prioridad sobre la plantilla.
 
 Para repetir la prueba **desde la Raspberry**, actualizar la rama y ejecutar:
 
