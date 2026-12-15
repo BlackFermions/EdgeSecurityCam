@@ -20,7 +20,15 @@ def rtsp_url(host: str, username: str, password: str, port: int = 554,
 
 
 
-def open_rtsp(url: str) -> cv2.VideoCapture:
+def open_rtsp(url: str, *, open_timeout_ms: int | None = None,
+              read_timeout_ms: int | None = None) -> cv2.VideoCapture:
     """Abre un RTSP por TCP con tiempos de espera acotados."""
     os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", FFMPEG_OPTIONS)
+    params = []
+    if open_timeout_ms is not None:
+        params += [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, open_timeout_ms]
+    if read_timeout_ms is not None:
+        params += [cv2.CAP_PROP_READ_TIMEOUT_MSEC, read_timeout_ms]
+    if params:
+        return cv2.VideoCapture(url, cv2.CAP_FFMPEG, params)
     return cv2.VideoCapture(url, cv2.CAP_FFMPEG)

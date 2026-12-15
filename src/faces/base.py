@@ -31,8 +31,12 @@ class Face:
     def shifted(self, dx: float, dy: float) -> "Face":
         """La misma cara en coordenadas de una imagen mayor (recorte → imagen)."""
         raw = self.raw.copy()
-        raw[0:14:2] += dx
-        raw[1:14:2] += dy
+        # La fila es x, y, ANCHO, ALTO, cinco puntos, puntuación.
+        # Desplazar ancho/alto deforma la caja que recibe alignCrop.
+        raw[0] += dx
+        raw[1] += dy
+        raw[4:14:2] += dx
+        raw[5:14:2] += dy
         return Face(self.x + dx, self.y + dy, self.width, self.height,
                     tuple((x + dx, y + dy) for x, y in self.landmarks), self.score, raw)
 

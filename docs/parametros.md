@@ -118,6 +118,11 @@ flujo óptico) no se exponen: dependen del algoritmo, no de la cámara.
 | `hd_ruta` | /stream1 | texto | ruta | Ruta RTSP del vídeo principal (HD) del que se toma la cara. | La foto ONVIF de la W51-TY es solo 640x360: la cara sale del vídeo HD en ráfagas. |
 | `franja_cabeza` | 0.3 | 0.1–1.0 | fracción | Parte superior de la caja de la persona donde se busca la cara. | ¿Caen dentro las caras de personas sentadas y de pie? (F1: sí en HD). |
 | `franja_min_ancho` | 0.5 | 0.0–2.0 | fracción del ancho | Altura mínima de la franja de la cabeza respecto al ancho de la persona (sentados o cortados por el borde). |  |
+| `franja_rescate` | 0.55 | 0.3–0.8 | fracción | Si no hay cara, ampliar una sola vez hacia abajo dentro de la persona; no se elige entre varias caras. |  |
+| `rafaga_fotogramas` | 3 | 1–5 | fotogramas | Máximo de fotogramas HD examinados por ráfaga; SFace usa solo el mejor por trayectoria. |  |
+| `rafaga_ventana_s` | 0.4 | 0.05–1.5 | s | Ventana para seleccionar fotogramas desde el primero recibido; no incluye apertura ni bloqueos de red. |  |
+| `desfase_max_s` | 1.0 | 0.1–3.0 | s | Antigüedad local máxima de cajas y fotogramas al seleccionarlos; no mide la latencia interna de la cámara. |  |
+| `pendientes_max` | 16 | 1–64 | trayectorias | Límite de solicitudes/resultados de rostro en memoria por cámara. |  |
 | `yunet_puntuacion` | 0.8 | 0.3–0.99 |  | Confianza mínima de YuNet para aceptar una cara. | Bajar si se pierden caras inclinadas; vigilar caras falsas en rostro_intento. |
 | `cara_min_px` | 48 | 16–400 | px | Ancho mínimo de la cara (en HD) para intentar reconocerla. | Desde qué tamaño la similitud de una misma persona se mantiene alta. |
 | `frontal_min` | 0.5 | 0.0–1.0 |  | Frontalidad mínima (1 = de frente) según la simetría de ojos y nariz. |  |
@@ -127,6 +132,7 @@ flujo óptico) no se exponen: dependen del algoritmo, no de la cámara.
 | `margen_segundo` | 0.08 | 0.0–0.5 | similitud | Diferencia mínima con la segunda persona más parecida. |  |
 | `umbral_seguro` | 0.6 | 0.1–1.0 | similitud | Una sola coincidencia por encima de este valor identifica sin esperar más votos. | 2026-10-13: Brayan 0,57–0,70 frente a 0,21–0,32 de otras personas. |
 | `votos` | 2 | 1–10 | coincidencias | Coincidencias con la misma persona para identificar. |  |
+| `votos_ventana_s` | 20.0 | 2–120 | s | Los votos deben ser del mismo candidato y dentro de esta ventana; caducan al recuperar una trayectoria. |  |
 | `intentos_max` | 5 | 1–50 | intentos | Intentos con cara válida sin coincidencia antes de marcar 'desconocida'. |  |
 | `espera_entre_intentos_s` | 1.5 | 0.2–60 | s | Tiempo mínimo entre intentos para la misma persona. |  |
 | `espera_max_s` | 30.0 | 1–600 | s | Sin cara (de espaldas, mirando abajo) la espera se duplica en cada intento hasta este máximo: evita abrir el vídeo HD sin parar. | Cada ráfaga HD cuesta ~0,4 s de CPU: subir si las personas pasan mucho tiempo sin mirar a la cámara. |

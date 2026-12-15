@@ -28,10 +28,11 @@ import numpy as np
 from src.analysis.face_policy import (
     IDENTIFIED,
     FaceState,
+    invalidate_evidence,
     register_attempt,
     should_attempt,
 )
-from src.analysis.face_worker import FaceWorker
+from src.analysis.face_worker import BoxObservation, FaceWorker
 from src.analysis.policy import yolo_reason
 from src.analysis.verdict import VerificationSummary, VerificationTracker
 from src.detection.base import FrameResult, PersonDetector
@@ -58,6 +59,11 @@ class SessionStats:
     face_grabs: int = 0           # ráfagas del vídeo HD
     face_attempts: int = 0        # intentos de rostro (todas las personas)
     face_compared: int = 0        # intentos que llegaron a SFace + galería
+    face_samples: int = 0
+    face_expanded: int = 0
+    face_stale: int = 0
+    face_hd_errors: int = 0
+    face_box_age_ms: float = 0.0
     identified: int = 0
     unknown: int = 0
     tracks: int = 0
@@ -107,6 +113,7 @@ class AnalysisSession(threading.Thread):
         self._frame_lock = threading.Lock()
         self._latest: np.ndarray | None = None
         self._latest_id = 0
+        self._latest_at = 0.0
         self.stats = SessionStats(camera, datetime.now())
 
     # --- control desde el nodo (otros hilos) ------------------------------
@@ -143,6 +150,7 @@ class AnalysisSession(threading.Thread):
             with self._frame_lock:
                 self._latest = frame
                 self._latest_id += 1
+                self._latest_at = time.monotonic()
 
     # --- bucle principal ----------------------------------------------------
 
@@ -174,7 +182,7 @@ class AnalysisSession(threading.Thread):
         face_cfg = cfg.section("rostro")
         face_states: dict[str, FaceState] = {}
         boxes_lock = threading.Lock()
-        box_snapshot: dict[str, tuple] = {}
+        box_snapshot: dict[str, BoxObservation] = {}
         worker = None
         if self._faces is not None:
             engine, grabber = self._faces
@@ -190,12 +198,12 @@ class AnalysisSession(threading.Thread):
         def apply_face_results(now: float) -> None:
             while worker is not None:
                 try:
-                    track_id, attempt, hd_ms = worker.results.get_nowait()
+                    track_id, generation, attempt, hd_ms = worker.results.get_nowait()
                 except queue.Empty:
                     return
                 state = face_states.get(track_id)
                 track = next((t for t in tracks.tracks + tracks.grace if t.id == track_id), None)
-                if state is None or track is None:
+                if state is None or track is None or generation != state.generation:
                     continue
                 if attempt is None:                  # no se pudo abrir el vídeo HD
                     state.requested, state.last_attempt = False, now
@@ -218,17 +226,21 @@ class AnalysisSession(threading.Thread):
                     self.stats.unknown += 1
                     self._cb.on_track("unknown", track, None)
 
-        def request_faces(now: float) -> None:
+        def request_faces(now: float, observed_at: float) -> None:
             if worker is None:
                 return
             with boxes_lock:
                 box_snapshot.clear()
-                box_snapshot.update({t.id: t.box for t in tracks.tracks})
+                box_snapshot.update({t.id: BoxObservation(
+                    tuple(t.box), observed_at, face_states[t.id].generation if t.id in face_states else 0)
+                    for t in tracks.tracks})
             for track in tracks.tracks:
                 state = face_states.setdefault(track.id, FaceState())
+                recheck = state.recheck
                 if should_attempt(state, now, track.box[3] - track.box[1], face_cfg):
-                    state.requested = True
-                    worker.request(track.id)
+                    state.requested = worker.request(track.id, state.generation)
+                    if not state.requested and recheck:
+                        state.recheck = True
 
         def take_pending() -> bool:
             nonlocal current_alarm
@@ -277,7 +289,7 @@ class AnalysisSession(threading.Thread):
                     self.stats.error = f"sesión detenida tras {self._max_seconds:.0f} s"
                     break
                 with self._frame_lock:
-                    frame, frame_id = self._latest, self._latest_id
+                    frame, frame_id, frame_at = self._latest, self._latest_id, self._latest_at
                 if frame is None or frame_id == last_id:
                     check_timeouts(now)
                     self._halt.wait(0.02)
@@ -337,7 +349,7 @@ class AnalysisSession(threading.Thread):
                     for track, how, unseen in tracks.last_recovered:
                         self.stats.recoveries[how] += 1
                         if track.id in face_states:      # pudo cambiar de persona
-                            face_states[track.id].recheck = True
+                            invalidate_evidence(face_states[track.id])
                         self._cb.on_track("recovered", track, f"{how}:{unseen:.1f}")
                     for track in created:
                         track.session_id = self.stats.id
@@ -347,9 +359,11 @@ class AnalysisSession(threading.Thread):
                         self._cb.on_track("entered", track, None)
                     for track in ended:
                         self._cb.on_track("left", track, None)
-                    request_faces(last_yolo)
                 else:
                     check_timeouts(now)
+                # Actualizar posiciones tras el flujo óptico, incluso entre
+                # inferencias YOLO, y conservar la hora del fotograma usado.
+                request_faces(time.monotonic(), frame_at)
                 previous_gray = gray
                 if self._viewer is not None:
                     self._viewer.publish(self.camera, draw_overlay(
@@ -374,6 +388,11 @@ class AnalysisSession(threading.Thread):
                 worker.join(timeout=8)
                 apply_face_results(time.monotonic())
                 self.stats.face_grabs = worker.grabs
+                self.stats.face_samples = worker.samples
+                self.stats.face_expanded = worker.expanded
+                self.stats.face_stale = worker.stale_skips
+                self.stats.face_hd_errors = worker.grab_failures
+                self.stats.face_box_age_ms = worker.max_box_age_ms
             with self._lock:
                 self._closing = True
             take_pending()      # alarmas llegadas durante el cierre

@@ -6,6 +6,7 @@ from src.analysis.face_policy import (
     PENDING,
     UNKNOWN,
     FaceState,
+    invalidate_evidence,
     current_wait,
     register_attempt,
     should_attempt,
@@ -69,6 +70,12 @@ class BackoffTests(unittest.TestCase):
 
 
 class RecheckTests(unittest.TestCase):
+    def test_early_recovery_does_not_consume_recheck_before_minimum_wait(self):
+        state = FaceState(status=IDENTIFIED, name='Diego', last_attempt=10, decided_at=10, recheck=True)
+        self.assertFalse(should_attempt(state, 10.5, 120, PARAMS))
+        self.assertTrue(state.recheck)
+        self.assertTrue(should_attempt(state, 11.6, 120, PARAMS))
+
     def test_recheck_is_consumed_and_backoff_resumes(self):
         # 2026-10-13 12:21: Persona 2 reapareció y, sin cara, se intentó cada
         # ~4 s durante más de un minuto (36 ráfagas HD en 4 minutos).
@@ -115,6 +122,36 @@ class CandidateTests(unittest.TestCase):
 
 
 class RegisterAttemptTests(unittest.TestCase):
+    def test_old_votes_expire(self):
+        state = FaceState()
+        register_attempt(state, attempt('Diego', 0.55), 1, PARAMS)
+        self.assertIsNone(register_attempt(state, attempt('Diego', 0.55), 25, PARAMS))
+        self.assertEqual(state.status, PENDING)
+
+    def test_different_candidate_breaks_votes(self):
+        state = FaceState()
+        for i,name in enumerate(['Diego','Brayan','Diego']):
+            self.assertIsNone(register_attempt(state, attempt(name, 0.55), i*2, PARAMS))
+        self.assertEqual(state.status, PENDING)
+
+    def test_failed_valid_match_breaks_votes(self):
+        state = FaceState()
+        register_attempt(state, attempt('Diego', 0.55), 1, PARAMS)
+        register_attempt(state, attempt(None, 0.3), 3, PARAMS)
+        self.assertIsNone(register_attempt(state, attempt('Diego', 0.55), 5, PARAMS))
+
+    def test_recovery_invalidates_votes_and_inflight_generation(self):
+        state = FaceState(requested=True)
+        register_attempt(state, attempt('Diego', 0.55), 1, PARAMS)
+        invalidate_evidence(state)
+        self.assertEqual(state.generation, 1)
+        self.assertFalse(state.requested)
+        self.assertTrue(state.recheck)
+        self.assertIsNone(register_attempt(state, attempt('Diego', 0.55), 3, PARAMS))
+
+    def test_long_offline_backoff_is_bounded(self):
+        self.assertEqual(current_wait(FaceState(misses_in_row=100000), PARAMS), 30)
+
     def test_two_votes_identify(self):
         state = FaceState()
         self.assertIsNone(register_attempt(state, attempt("Brayan", 0.55), 1.0, PARAMS))

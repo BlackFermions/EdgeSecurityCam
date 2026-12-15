@@ -43,6 +43,9 @@ guía paso a paso) están en [`raspberry/`](raspberry/README.md):
 bash raspberry/instalar.sh --servicio --camara 192.168.100.109
 ```
 
+Selección de rostros, evaluación sin ampliar la galería y vuelta a la versión
+anterior: [reconocimiento en Raspberry](docs/reconocimiento_raspberry.md).
+
 El registro (`logs/camdetector.log`) rota solo: 10 archivos de 5 MB como máximo.
 
 ## Integración de pruebas con el NOC

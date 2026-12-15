@@ -62,6 +62,11 @@
 # hd_ruta = "/stream1"        # vídeo HD del que se toma la cara (en ráfagas)
 # franja_cabeza = 0.30        # parte superior de la persona donde se busca la cara
 # franja_min_ancho = 0.50     # altura mínima de la franja respecto al ancho
+# franja_rescate = 0.55       # una ampliación hacia abajo cuando no hay cara
+# rafaga_fotogramas = 3       # seleccionar la mejor cara; un solo voto por ráfaga
+# rafaga_ventana_s = 0.4      # desde el primer fotograma; apertura/red aparte
+# desfase_max_s = 1.0         # antigüedad local, no latencia interna de cámara
+# pendientes_max = 16        # solicitudes/resultados acotados en memoria
 # yunet_puntuacion = 0.80
 # cara_min_px = 48
 # frontal_min = 0.50
@@ -70,6 +75,7 @@
 # umbral = 0.45               # similitud mínima para dar un nombre
 # margen_segundo = 0.08
 # votos = 2
+# votos_ventana_s = 20.0      # coincidencias consecutivas, recientes y sin recuperación entre ellas
 # intentos_max = 5            # intentos con cara válida antes de "desconocida"
 # espera_entre_intentos_s = 1.5
 # espera_max_s = 30.0         # sin cara la espera se duplica hasta este máximo

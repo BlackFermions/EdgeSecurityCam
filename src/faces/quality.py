@@ -64,11 +64,17 @@ class FaceQuality:
 
 
 def frontality(face: Face) -> float:
-    (rx, _), (lx, _), (nx, _) = face.landmarks[0], face.landmarks[1], face.landmarks[2]
-    half_eyes = abs(lx - rx) / 2
-    if half_eyes < 1:
+    # Proyectar sobre la línea de los ojos: una cabeza inclinada en la
+    # imagen no debe confundirse con un giro de perfil. Sigue siendo una
+    # heurística de simetría, no una estimación 3D de pose.
+    right, left, nose = np.asarray(face.landmarks[:3], dtype=np.float64)
+    eyes = left - right
+    distance = float(np.linalg.norm(eyes))
+    if not np.isfinite(distance) or distance < 2:
         return 0.0
-    offset = abs(nx - (rx + lx) / 2) / half_eyes
+    offset = abs(float(np.dot(nose - (right + left) / 2, eyes))) / (distance ** 2 / 2)
+    if not np.isfinite(offset):
+        return 0.0
     return float(np.clip(1.0 - offset, 0.0, 1.0))
 
 

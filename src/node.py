@@ -414,6 +414,11 @@ class CamDetectorNode:
                      "la galería · %d identificada(s) · %d desconocida(s)", stats.camera,
                      stats.face_grabs, stats.face_attempts, stats.face_compared,
                      stats.identified, stats.unknown)
+            log.info("[%s]     selección facial: %d fotograma(s) HD · %d búsqueda(s) ampliada(s) · "
+                     "%d descarte(s) por antigüedad · %d fallo(s) HD · "
+                     "desfase local máximo caja/HD %.0f ms", stats.camera,
+                     stats.face_samples, stats.face_expanded, stats.face_stale,
+                     stats.face_hd_errors, stats.face_box_age_ms)
         if self.store is not None:
             self.store.session_finished(stats)
 
