@@ -43,6 +43,7 @@ class FaceState:
     max_valid_score: float = 0.0     # mejor similitud en intentos válidos (a quien sea)
     last_vote_at: float | None = None
     generation: int = 0            # resultados anteriores a una recuperación se descartan
+    first_seen: float | None = None  # inicio monotónico de esta trayectoria; no se renueva al reaparecer
 
 
 def invalidate_evidence(state: FaceState) -> None:
@@ -61,13 +62,20 @@ def invalidate_evidence(state: FaceState) -> None:
     state.recheck = True
 
 
-def current_wait(state: FaceState, params: dict) -> float:
+def current_wait(state: FaceState, params: dict, now: float | None = None) -> float:
     """Espera antes del siguiente intento: se duplica con cada intento sin cara
     utilizable (persona de espaldas o mirando abajo), hasta ``espera_max_s``."""
     # Evitar enteros exponenciales enormes en ejecuciones largas sin cara.
     exponent = min(state.misses_in_row, 30)
-    return min(params["espera_entre_intentos_s"] * 2 ** exponent,
+    wait = min(params["espera_entre_intentos_s"] * 2 ** exponent,
                params["espera_max_s"])
+    # Una entrada breve no debe perderse por la espera de una persona de
+    # espaldas. Solo acelerar la adquisición inicial de una trayectoria,
+    # sin prolongar la ventana por intentos fallidos ni reapariciones.
+    if (state.status == PENDING and now is not None and state.first_seen is not None
+            and 0 <= now - state.first_seen < params.get("arranque_rapido_s", 0.0)):
+        wait = min(wait, params.get("espera_inicial_s", 0.25))
+    return wait
 
 
 def should_attempt(state: FaceState, now: float, person_height_px: float,
@@ -79,12 +87,13 @@ def should_attempt(state: FaceState, now: float, person_height_px: float,
         # acumulada. La marca se consume aquí; si no hay cara, la espera vuelve
         # a crecer (2026-10-13: la marca solo se borraba con un intento válido
         # y reiniciaba la espera en cada turno de una persona sin cara).
-        if now - state.last_attempt < params["espera_entre_intentos_s"]:
+        if now - state.last_attempt < min(params["espera_entre_intentos_s"],
+                                         current_wait(state, params, now)):
             return False
         state.recheck = False
         state.misses_in_row = 0
         return True
-    if now - state.last_attempt < current_wait(state, params):
+    if now - state.last_attempt < current_wait(state, params, now):
         return False
     if state.status == PENDING:
         return True

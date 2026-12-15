@@ -235,7 +235,7 @@ class AnalysisSession(threading.Thread):
                     tuple(t.box), observed_at, face_states[t.id].generation if t.id in face_states else 0)
                     for t in tracks.tracks})
             for track in tracks.tracks:
-                state = face_states.setdefault(track.id, FaceState())
+                state = face_states.setdefault(track.id, FaceState(first_seen=now))
                 recheck = state.recheck
                 if should_attempt(state, now, track.box[3] - track.box[1], face_cfg):
                     state.requested = worker.request(track.id, state.generation)

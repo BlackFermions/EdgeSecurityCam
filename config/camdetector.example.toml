@@ -77,6 +77,8 @@
 # votos = 2
 # votos_ventana_s = 20.0      # coincidencias consecutivas, recientes y sin recuperación entre ellas
 # intentos_max = 5            # intentos con cara válida antes de "desconocida"
+# arranque_rapido_s = 8.0     # reintentos ágiles al entrar; no se renueva al reaparecer
+# espera_inicial_s = 0.25     # pausa tras el resultado; captura/cómputo se suman
 # espera_entre_intentos_s = 1.5
 # espera_max_s = 30.0         # sin cara la espera se duplica hasta este máximo
 # reverificar_cada_s = 60.0

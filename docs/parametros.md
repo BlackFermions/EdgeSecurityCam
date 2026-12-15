@@ -134,7 +134,9 @@ flujo óptico) no se exponen: dependen del algoritmo, no de la cámara.
 | `votos` | 2 | 1–10 | coincidencias | Coincidencias con la misma persona para identificar. |  |
 | `votos_ventana_s` | 20.0 | 2–120 | s | Los votos deben ser del mismo candidato y dentro de esta ventana; caducan al recuperar una trayectoria. |  |
 | `intentos_max` | 5 | 1–50 | intentos | Intentos con cara válida sin coincidencia antes de marcar 'desconocida'. |  |
-| `espera_entre_intentos_s` | 1.5 | 0.2–60 | s | Tiempo mínimo entre intentos para la misma persona. |  |
+| `arranque_rapido_s` | 8.0 | 0–20 | s | Ventana inicial de reintentos rápidos por trayectoria pendiente; 0 desactiva. | Acelera entradas breves; más intentos HD durante la ventana aumentan CPU. |
+| `espera_inicial_s` | 0.25 | 0.2–2 | s | Pausa tras cada resultado durante el arranque rápido; captura y cómputo se suman. |  |
+| `espera_entre_intentos_s` | 1.5 | 0.2–60 | s | Pausa entre intentos fuera del arranque rápido. |  |
 | `espera_max_s` | 30.0 | 1–600 | s | Sin cara (de espaldas, mirando abajo) la espera se duplica en cada intento hasta este máximo: evita abrir el vídeo HD sin parar. | Cada ráfaga HD cuesta ~0,4 s de CPU: subir si las personas pasan mucho tiempo sin mirar a la cámara. |
 | `reverificar_cada_s` | 60.0 | 5–3600 | s | Volver a verificar a una persona identificada. |  |
 | `persona_min_alto_px` | 60 | 10–1000 | px | Altura mínima de la persona en el substream para intentar (lejos = sin cara útil). |  |

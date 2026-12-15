@@ -4,6 +4,38 @@ Esta revisión mantiene YuNet, SFace y la galería existente. No cambia los
 umbrales de similitud (`umbral=0.45`, `umbral_seguro=0.60`, margen `0.08`).
 No instala dependencias ni modifica el esquema SQLite v4 ni el transporte NOC.
 
+## Adquisición inicial rápida
+
+En la prueba del 15-12 a las 14:25:47, la trayectoria de Diego se confirmó
+a los 6.376 s: primer resultado `sin_cara` a los 1.710 s, pausa de 3 s y
+segundo resultado `coincide` (0.6883). El pitido se envió después de confirmar.
+La entrada física puede preceder a la creación de la trayectoria.
+
+Ahora, durante los primeros `arranque_rapido_s=8` segundos de una trayectoria
+pendiente, la pausa tras cada resultado se limita a `espera_inicial_s=0.25` s.
+La captura/selección HD y el reconocimiento se suman a esa pausa: no son
+cuatro reconocimientos por segundo. Se mantiene una sola solicitud en vuelo
+por trayectoria, las colas acotadas y el presupuesto SFace por cámara.
+
+La ventana empieza al observar por primera vez la trayectoria en la sesión;
+los fallos y las reapariciones no la renuevan. Al terminar, vuelve la espera
+progresiva acumulada (hasta 30 s). Una identidad ya decidida conserva su
+reverificación periódica. No se mantiene abierto el HD entre ráfagas.
+
+Esto elimina 2.75 s de espera programada entre los dos intentos de esa
+prueba, si ambos hubieran tenido los mismos resultados y duraciones. No
+demuestra todavía una latencia real menor: cambiar el instante de captura
+cambia las imágenes. Repetir una prueba con hora de entrada conocida.
+Los filtros, el umbral 0.45, la vía segura 0.60 y los votos no cambian.
+
+Puede aumentar el uso de CPU al entrar personas o aparecer trayectorias
+nuevas falsas. La ventana es breve por trayectoria, no un límite global
+de CPU si hay entradas continuas. Comparar el monitor con actividad similar.
+Para desactivar este ajuste, poner `arranque_rapido_s=0` en `[camaras."IP".rostro]`
+y reiniciar. La versión previa es `a338597`, conservada en
+`backup/raspinstall-pre-rapido-20261215`; no cambia el TOML local ni el esquema
+de las bases al instalar o revertir este ajuste.
+
 ## Captura y decisión
 
 1. YOLO y el flujo óptico mantienen la posición de cada trayectoria.

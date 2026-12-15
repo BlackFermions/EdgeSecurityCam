@@ -69,6 +69,48 @@ class BackoffTests(unittest.TestCase):
         self.assertEqual(current_wait(state, PARAMS), 1.5)
 
 
+class InitialAcquisitionTests(unittest.TestCase):
+    def test_observed_first_miss_retries_without_three_second_pause(self):
+        # Prueba real: primer resultado sin cara a los 1,71 s, siguiente
+        # resultado a los 6,376 s por pausa de 3 s + otra apertura HD.
+        state = FaceState(first_seen=0)
+        register_attempt(state, attempt(valid=False), 1.71, PARAMS)
+        self.assertFalse(should_attempt(state, 1.95, 120, PARAMS))
+        self.assertTrue(should_attempt(state, 1.97, 120, PARAMS))
+        legacy = dict(PARAMS, arranque_rapido_s=0)
+        self.assertFalse(should_attempt(state, 1.97, 120, legacy))
+        self.assertTrue(should_attempt(state, 4.72, 120, legacy))
+
+    def test_window_is_bounded_and_preserves_accumulated_backoff(self):
+        state = FaceState(first_seen=0)
+        for now in (1, 2, 3, 4):
+            register_attempt(state, attempt(valid=False), now, PARAMS)
+        self.assertEqual(current_wait(state, PARAMS, 7.9), 0.25)
+        self.assertEqual(current_wait(state, PARAMS, 8), 24)
+        self.assertFalse(should_attempt(state, 8, 120, PARAMS))
+
+    def test_candidate_retries_quickly_without_counting_a_miss_as_vote(self):
+        state = FaceState(first_seen=0)
+        register_attempt(state, attempt('Diego', 0.55), 1, PARAMS)
+        self.assertTrue(should_attempt(state, 1.26, 120, PARAMS))
+        self.assertIsNone(register_attempt(state, attempt(valid=False), 2, PARAMS))
+        event = register_attempt(state, attempt('Diego', 0.56), 3, PARAMS)
+        self.assertEqual(event, (IDENTIFIED, 'Diego', 0.56))
+        self.assertFalse(should_attempt(state, 3.3, 120, PARAMS))
+
+    def test_recovery_does_not_renew_window_or_duplicate_inflight_work(self):
+        state = FaceState(first_seen=0, last_attempt=9, requested=True)
+        self.assertFalse(should_attempt(state, 9.5, 120, PARAMS))
+        invalidate_evidence(state)
+        self.assertEqual(state.first_seen, 0)
+        self.assertFalse(should_attempt(state, 9.5, 120, PARAMS))
+        self.assertTrue(should_attempt(state, 10.6, 120, PARAMS))
+
+    def test_initial_window_still_requires_minimum_person_size(self):
+        state = FaceState(first_seen=0)
+        self.assertFalse(should_attempt(state, 1, 30, PARAMS))
+
+
 class RecheckTests(unittest.TestCase):
     def test_early_recovery_does_not_consume_recheck_before_minimum_wait(self):
         state = FaceState(status=IDENTIFIED, name='Diego', last_attempt=10, decided_at=10, recheck=True)
