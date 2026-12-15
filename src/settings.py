@@ -142,6 +142,11 @@ SCHEMA: dict[str, dict[str, Param]] = {
                                "Días que se conservan los recortes de rostro (datos biométricos); 0 = no se borran.",
                                calibrate="Mientras se calibra conviene más; en producción, lo mínimo necesario."),
     },
+    "pitido": {
+        "activo": Param(False, description="Emitir un tono en el altavoz de la cámara al confirmar una identidad; requiere retorno RTSP PCMU."),
+        "duracion_s": Param(0.2, 0.05, 0.6, "s", "Duración del tono (sin voz); se envía con breves silencios de inicio y fin."),
+        "espera_s": Param(30.0, 5, 600, "s", "Pausa mínima por identidad y cámara, aunque cambie la trayectoria."),
+    },
     "reposo": {
         "cada_s": Param(10.0, 0, 600, "s", "Verificación en reposo: un fotograma cada N s aunque la cámara no avise (0 = desactivada)."),
         "confianza_min": Param(0.50, 0.05, 0.95, "", "Confianza de YOLO para abrir sesión desde reposo."),

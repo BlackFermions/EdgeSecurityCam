@@ -50,6 +50,16 @@ class CamDetectorNode:
         self.base_dir = base_dir
         self._lock = threading.Lock()
         self._closing = False
+        self._beeps = None
+        sound_hosts = [host for host in hosts if self.settings[host].get("pitido", "activo")]
+        if sound_hosts:
+            from src.outputs.beep import RecognitionBeeps
+            from src.sources.camera_beep import CameraBeeper
+            self._beeps = RecognitionBeeps(
+                {host: CameraBeeper(host, username, password,
+                                   path=self.settings[host].get("rostro", "hd_ruta"))
+                 for host in sound_hosts},
+                {host: self.settings[host].section("pitido") for host in sound_hosts})
         self._tracker = AlarmStateTracker()
         self._open_alarms: dict[tuple[str, str], str] = {}
         self._configs: dict[str, dict[str, Any]] = {}
@@ -101,6 +111,13 @@ class CamDetectorNode:
     # --- ciclo de vida ----------------------------------------------------
 
     def start(self) -> None:
+        if self._beeps is not None:
+            self._beeps.start()
+            for host in self.hosts:
+                params = self.settings[host].section("pitido")
+                if params["activo"]:
+                    log.info("[%s] pitido al identificar ACTIVO · tono %.2f s · pausa %.0f s por identidad",
+                             host, params["duracion_s"], params["espera_s"])
         self._system_event(None, "inicio", f"nodo iniciado con {len(self.hosts)} cámara(s)")
         for host in self.hosts:
             # La configuración se lee antes de suscribirse: define si el tema
@@ -125,6 +142,8 @@ class CamDetectorNode:
         # Las alarmas que llegan durante el apagado ya no se pueden verificar:
         # se ignoran para no dejar registros "sin vídeo" falsos.
         self._closing = True
+        if self._beeps is not None:
+            self._beeps.close()
         for watcher in self.watchers.values():
             watcher.request_stop()
         for checker in self.idle_checkers:
@@ -319,6 +338,8 @@ class CamDetectorNode:
                      track.face_attempts)
             if self.store is not None:
                 self.store.track_face(track)
+            if self._beeps is not None and not self._closing:
+                self._beeps.notify(track.camera, track.identity)
             return
         if event == "unknown":
             log.info("[%s]     persona %s = %s · DESCONOCIDA (no está en la galería; mejor "

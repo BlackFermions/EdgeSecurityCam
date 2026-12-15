@@ -84,6 +84,11 @@
 # presupuesto_sface_s = 3.0
 # guardar_recortes = true
 
+# [defecto.pitido]            # altavoz de cámara; solo al confirmar un nombre
+# activo = false              # requiere retorno RTSP PCMU; no es alarma de movimiento
+# duracion_s = 0.2
+# espera_s = 30.0             # pausa por identidad aunque cambie de trayectoria
+
 # [defecto.reposo]            # verificación aunque la cámara no avise
 # cada_s = 10.0               # 0 la desactiva
 # confianza_min = 0.50

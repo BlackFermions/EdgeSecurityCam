@@ -143,6 +143,14 @@ flujo óptico) no se exponen: dependen del algoritmo, no de la cámara.
 | `recortes_margen` | 0.4 | 0.0–2.0 | fracción | Margen alrededor de la cara en los recortes guardados (cabeza completa, revisable a ojo y útil para la galería). |  |
 | `recortes_dias` | 7 | 0–3650 | días | Días que se conservan los recortes de rostro (datos biométricos); 0 = no se borran. | Mientras se calibra conviene más; en producción, lo mínimo necesario. |
 
+### `[pitido]`
+
+| Parámetro | Defecto | Rango | Unidad | Qué hace | Cómo calibrar |
+|---|---|---|---|---|---|
+| `activo` | False | true / false |  | Emitir un tono en el altavoz de la cámara al confirmar una identidad; requiere retorno RTSP PCMU. |  |
+| `duracion_s` | 0.2 | 0.05–0.6 | s | Duración del tono (sin voz); se envía con breves silencios de inicio y fin. |  |
+| `espera_s` | 30.0 | 5–600 | s | Pausa mínima por identidad y cámara, aunque cambie la trayectoria. |  |
+
 ### `[reposo]`
 
 | Parámetro | Defecto | Rango | Unidad | Qué hace | Cómo calibrar |
