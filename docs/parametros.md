@@ -134,8 +134,9 @@ flujo óptico) no se exponen: dependen del algoritmo, no de la cámara.
 | `votos` | 2 | 1–10 | coincidencias | Coincidencias con la misma persona para identificar. |  |
 | `votos_ventana_s` | 20.0 | 2–120 | s | Los votos deben ser del mismo candidato y dentro de esta ventana; caducan al recuperar una trayectoria. |  |
 | `intentos_max` | 5 | 1–50 | intentos | Intentos con cara válida sin coincidencia antes de marcar 'desconocida'. |  |
-| `arranque_rapido_s` | 8.0 | 0–20 | s | Ventana inicial de reintentos rápidos por trayectoria pendiente; 0 desactiva. | Acelera entradas breves; más intentos HD durante la ventana aumentan CPU. |
+| `arranque_rapido_s` | 8.0 | 0–20 | s | Ventana de reintentos rápidos al entrar o recuperar una trayectoria; 0 desactiva. | Acelera entradas breves; más intentos HD durante la ventana aumentan CPU. |
 | `espera_inicial_s` | 0.25 | 0.2–2 | s | Pausa tras cada resultado durante el arranque rápido; captura y cómputo se suman. |  |
+| `recuperacion_pausa_s` | 30.0 | 8–600 | s | Pausa entre inicios de ventanas rápidas de recuperación de la misma trayectoria. | Las reapariciones dentro de esta pausa no prolongan la ventana; siempre invalidan los votos anteriores. |
 | `espera_entre_intentos_s` | 1.5 | 0.2–60 | s | Pausa entre intentos fuera del arranque rápido. |  |
 | `espera_max_s` | 30.0 | 1–600 | s | Sin cara (de espaldas, mirando abajo) la espera se duplica en cada intento hasta este máximo: evita abrir el vídeo HD sin parar. | Cada ráfaga HD cuesta ~0,4 s de CPU: subir si las personas pasan mucho tiempo sin mirar a la cámara. |
 | `reverificar_cada_s` | 60.0 | 5–3600 | s | Volver a verificar a una persona identificada. |  |
@@ -151,6 +152,7 @@ flujo óptico) no se exponen: dependen del algoritmo, no de la cámara.
 |---|---|---|---|---|---|
 | `activo` | False | true / false |  | Emitir un tono en el altavoz de la cámara al confirmar una identidad; requiere retorno RTSP PCMU. |  |
 | `duracion_s` | 0.2 | 0.05–0.6 | s | Duración del tono (sin voz); se envía con breves silencios de inicio y fin. |  |
+| `amplitud` | 0.35 | 0.05–0.8 | fracción digital | Amplitud digital del tono; no modifica el volumen persistente del altavoz. | Antes era fija en 0.12; 0.35 aumenta la señal sin saturarla. Confirmar audibilidad junto a la cámara. |
 | `espera_s` | 30.0 | 5–600 | s | Pausa mínima por identidad y cámara, aunque cambie la trayectoria. |  |
 
 ### `[reposo]`

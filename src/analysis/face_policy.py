@@ -44,9 +44,12 @@ class FaceState:
     last_vote_at: float | None = None
     generation: int = 0            # resultados anteriores a una recuperación se descartan
     first_seen: float | None = None  # inicio monotónico de esta trayectoria; no se renueva al reaparecer
+    recovery_fast_until: float = float("-inf")
+    last_recovery_fast: float = float("-inf")
 
 
-def invalidate_evidence(state: FaceState) -> None:
+def invalidate_evidence(state: FaceState, now: float | None = None,
+                        params: dict | None = None) -> bool:
     """Una trayectoria recuperada exige evidencias nuevas, no votos anteriores.
 
     Se conserva la identidad histórica hasta tener otra decisión; no se
@@ -60,6 +63,25 @@ def invalidate_evidence(state: FaceState) -> None:
     state.generation += 1
     state.requested = False
     state.recheck = True
+    # La posición recuperada no demuestra identidad. Exigir evidencia nueva
+    # y permitir varias capturas ágiles aun en una trayectoria antigua.
+    # Las pérdidas repetidas no prolongan ni reinician continuamente la ventana.
+    if now is not None and params is not None:
+        window = params.get("arranque_rapido_s", 0.0)
+        pause = max(window, params.get("recuperacion_pausa_s", 30.0))
+        if window > 0 and now - state.last_recovery_fast >= pause:
+            state.recovery_fast_until = now + window
+            state.last_recovery_fast = now
+            return True
+    return False
+
+
+def fast_acquisition(state: FaceState, now: float, params: dict) -> bool:
+    if params.get("arranque_rapido_s", 0.0) <= 0:
+        return False
+    return (now < state.recovery_fast_until
+            or (state.status == PENDING and state.first_seen is not None
+                and 0 <= now - state.first_seen < params["arranque_rapido_s"]))
 
 
 def current_wait(state: FaceState, params: dict, now: float | None = None) -> float:
@@ -70,10 +92,9 @@ def current_wait(state: FaceState, params: dict, now: float | None = None) -> fl
     wait = min(params["espera_entre_intentos_s"] * 2 ** exponent,
                params["espera_max_s"])
     # Una entrada breve no debe perderse por la espera de una persona de
-    # espaldas. Solo acelerar la adquisición inicial de una trayectoria,
-    # sin prolongar la ventana por intentos fallidos ni reapariciones.
-    if (state.status == PENDING and now is not None and state.first_seen is not None
-            and 0 <= now - state.first_seen < params.get("arranque_rapido_s", 0.0)):
+    # espaldas. Acelerar la adquisición inicial o una recuperación admitida,
+    # sin prolongar la ventana por intentos fallidos.
+    if now is not None and fast_acquisition(state, now, params):
         wait = min(wait, params.get("espera_inicial_s", 0.25))
     return wait
 
@@ -95,7 +116,7 @@ def should_attempt(state: FaceState, now: float, person_height_px: float,
         return True
     if now - state.last_attempt < current_wait(state, params, now):
         return False
-    if state.status == PENDING:
+    if state.status == PENDING or fast_acquisition(state, now, params):
         return True
     return (state.decided_at is not None
             and now - state.decided_at >= params["reverificar_cada_s"])
@@ -141,6 +162,7 @@ def register_attempt(state: FaceState, attempt, now: float, params: dict
             state.votes.clear()
             state.best_scores.clear()
             state.last_vote_at = None
+            state.recovery_fast_until = float("-inf")
             if changed:
                 return (IDENTIFIED, match.name, state.score)
         return None
@@ -157,6 +179,7 @@ def register_attempt(state: FaceState, attempt, now: float, params: dict
     limit = params["intentos_max"] * (2 if candidate else 1)
     if state.status == PENDING and state.valid_attempts >= limit:
         state.status, state.decided_at = UNKNOWN, now
+        state.recovery_fast_until = float("-inf")
         state.score = state.max_valid_score
         return (UNKNOWN, None, state.score)
     if state.status != PENDING:

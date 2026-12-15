@@ -12,6 +12,7 @@ activa o haya personas seguidas. Durante la sesión:
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 import time
@@ -41,6 +42,8 @@ from src.settings import CameraSettings
 from src.sources.video import open_rtsp
 from src.tracking import FLOW_SCALE, MotionGate, PersonTrack, TrackManager
 from src.outputs.viewer import draw_overlay
+
+log = logging.getLogger("alarmas")
 
 
 
@@ -349,7 +352,10 @@ class AnalysisSession(threading.Thread):
                     for track, how, unseen in tracks.last_recovered:
                         self.stats.recoveries[how] += 1
                         if track.id in face_states:      # pudo cambiar de persona
-                            invalidate_evidence(face_states[track.id])
+                            boosted = invalidate_evidence(face_states[track.id], last_yolo, face_cfg)
+                            if boosted:
+                                log.info("[%s] búsqueda facial rápida reactivada · trayectoria %s · %.0f s",
+                                         self.camera, track.code, face_cfg["arranque_rapido_s"])
                         self._cb.on_track("recovered", track, f"{how}:{unseen:.1f}")
                     for track in created:
                         track.session_id = self.stats.id

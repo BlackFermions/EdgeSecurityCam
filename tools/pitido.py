@@ -17,12 +17,15 @@ def main():
     parser.add_argument('--config',type=Path,default=ROOT/'config/camdetector.toml')
     parser.add_argument('--credentials-file',type=Path,default=ROOT/'claves.txt')
     parser.add_argument('--duracion',type=float)
+    parser.add_argument('--amplitud',type=float)
     args=parser.parse_args()
     try:
         params=load_settings(args.config,[args.camera])[args.camera]
         username,password=read_credentials(args.credentials_file)
         duration=args.duracion if args.duracion is not None else params.get('pitido','duracion_s')
-        count=CameraBeeper(args.camera,username,password,path=params.get('rostro','hd_ruta')).beep(duration)
+        amplitude=args.amplitud if args.amplitud is not None else params.get('pitido','amplitud')
+        count=CameraBeeper(args.camera,username,password,path=params.get('rostro','hd_ruta'),
+                           amplitude=amplitude).beep(duration)
         print(f'Tono enviado: {count} paquetes PCMU. Confirme físicamente que se escucha.')
         return 0
     except (OSError,ValueError,SettingsError,CameraBeepError) as error:

@@ -1,4 +1,5 @@
 import hashlib
+import math
 import re
 import socketserver
 import struct
@@ -11,6 +12,28 @@ SDP='v=0\r\nm=audio 0 RTP/AVP 0\r\na=rtpmap:0 PCMU/8000\r\na=control:track=2\r\n
 
 
 class CodecTests(unittest.TestCase):
+    def test_increased_amplitude_survives_mulaw_without_clipping_or_length_change(self):
+        def decode(value):
+            value = (~value) & 255
+            magnitude = (((value & 15) << 3) + 132) << ((value >> 4) & 7)
+            return (132 - magnitude) if value & 128 else (magnitude - 132)
+        quiet = beep_audio(0.2, 0.12)
+        louder = beep_audio(0.2, 0.35)
+        self.assertEqual(len(quiet), len(louder))
+        low = [decode(v) for v in quiet[880:-880]]
+        high = [decode(v) for v in louder[880:-880]]
+        ratio = math.sqrt(sum(v*v for v in high) / sum(v*v for v in low))
+        self.assertGreater(ratio, 2.8)
+        self.assertLess(ratio, 3.05)
+        self.assertLess(max(abs(v) for v in high), 12000)
+        self.assertEqual(louder[:800], quiet[:800])
+        self.assertEqual(louder[-800:], quiet[-800:])
+        self.assertEqual(beep_audio(), louder)
+
+    def test_invalid_amplitude_is_rejected(self):
+        for value in [0, 1, float('nan'), float('inf')]:
+            with self.assertRaises(ValueError): beep_audio(0.2, value)
+
     def test_g711_known_samples(self):
         self.assertEqual([mulaw(v) for v in [0,1000,-1000,32767,-32768]],[255,206,78,128,0])
 
@@ -75,10 +98,11 @@ class ProtocolTests(unittest.TestCase):
             server.packets=[]; server.methods=[]; server.requires=[]; server.auth_ok=[]; server.errors=[]; server.sdp=SDP
             thread=threading.Thread(target=server.serve_forever,daemon=True); thread.start()
             try:
-                packets=CameraBeeper('127.0.0.1','u','p',port=server.server_address[1]).beep()
+                packets=CameraBeeper('127.0.0.1','u','p',port=server.server_address[1],amplitude=0.4).beep()
             finally: server.shutdown(); thread.join(2)
             self.assertEqual(packets,20)
             self.assertEqual(len(server.packets),20)
+            self.assertEqual(b''.join(packet[12:] for _,packet in server.packets),beep_audio(0.2,0.4))
             self.assertEqual(server.methods,['DESCRIBE','DESCRIBE','SETUP','PLAY','TEARDOWN'])
             self.assertTrue(all(server.auth_ok))
             self.assertTrue(all(value==BACKCHANNEL for value in server.requires))

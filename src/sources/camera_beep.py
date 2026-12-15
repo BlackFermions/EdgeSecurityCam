@@ -31,12 +31,14 @@ def mulaw(sample: int) -> int:
     return (~(sign | (exponent << 4) | mantissa)) & 255
 
 
-def beep_audio(duration: float = 0.2) -> bytes:
+def beep_audio(duration: float = 0.2, amplitude: float = 0.35) -> bytes:
     if not math.isfinite(duration) or not 0.05 <= duration <= 0.6:
         raise ValueError('Duración de pitido fuera de rango (0.05–0.6 s)')
+    if not math.isfinite(amplitude) or not 0.05 <= amplitude <= 0.8:
+        raise ValueError('Amplitud de pitido fuera de rango (0.05–0.8)')
     count = round(duration * 8000)
     # 100 ms de silencio antes/después; rampa corta para evitar chasquidos.
-    tone = bytes(mulaw(round(0.12 * 32767 * min(1, i / 80, (count - 1 - i) / 80)
+    tone = bytes(mulaw(round(amplitude * 32767 * min(1, i / 80, (count - 1 - i) / 80)
                             * math.sin(2 * math.pi * 880 * i / 8000))) for i in range(count))
     return b'\xff' * 800 + tone + b'\xff' * 800
 
@@ -150,13 +152,15 @@ def backchannel_track(sdp: str):
 
 
 class CameraBeeper:
-    def __init__(self, host, username, password, path='/stream1', port=554, timeout=2.0):
+    def __init__(self, host, username, password, path='/stream1', port=554, timeout=2.0,
+                 amplitude=0.35):
         self.host, self.port, self.path = host, port, path
         self._username, self._password = username, password
         self.timeout = timeout
+        self.amplitude = amplitude
 
     def beep(self, duration=0.2, stop=None):
-        audio = beep_audio(duration)
+        audio = beep_audio(duration, self.amplitude)
         stop = stop or threading.Event()
         if stop.is_set(): return 0
         uri = f'rtsp://{self.host}:{self.port}{self.path}'

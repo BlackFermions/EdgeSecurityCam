@@ -77,8 +77,9 @@
 # votos = 2
 # votos_ventana_s = 20.0      # coincidencias consecutivas, recientes y sin recuperación entre ellas
 # intentos_max = 5            # intentos con cara válida antes de "desconocida"
-# arranque_rapido_s = 8.0     # reintentos ágiles al entrar; no se renueva al reaparecer
+# arranque_rapido_s = 8.0     # reintentos ágiles al entrar o recuperar una trayectoria
 # espera_inicial_s = 0.25     # pausa tras el resultado; captura/cómputo se suman
+# recuperacion_pausa_s = 30.0 # evita reiniciar continuamente la ventana al reaparecer
 # espera_entre_intentos_s = 1.5
 # espera_max_s = 30.0         # sin cara la espera se duplica hasta este máximo
 # reverificar_cada_s = 60.0
@@ -89,6 +90,7 @@
 # [defecto.pitido]            # altavoz de cámara; solo al confirmar un nombre
 # activo = false              # requiere retorno RTSP PCMU; no es alarma de movimiento
 # duracion_s = 0.2
+# amplitud = 0.35            # antes fija en 0.12; no cambia el volumen persistente
 # espera_s = 30.0             # pausa por identidad aunque cambie de trayectoria
 
 # [defecto.reposo]            # verificación aunque la cámara no avise

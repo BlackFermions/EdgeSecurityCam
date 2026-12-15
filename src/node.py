@@ -57,7 +57,8 @@ class CamDetectorNode:
             from src.sources.camera_beep import CameraBeeper
             self._beeps = RecognitionBeeps(
                 {host: CameraBeeper(host, username, password,
-                                   path=self.settings[host].get("rostro", "hd_ruta"))
+                                   path=self.settings[host].get("rostro", "hd_ruta"),
+                                   amplitude=self.settings[host].get("pitido", "amplitud"))
                  for host in sound_hosts},
                 {host: self.settings[host].section("pitido") for host in sound_hosts})
         self._tracker = AlarmStateTracker()
@@ -116,8 +117,8 @@ class CamDetectorNode:
             for host in self.hosts:
                 params = self.settings[host].section("pitido")
                 if params["activo"]:
-                    log.info("[%s] pitido al identificar ACTIVO · tono %.2f s · pausa %.0f s por identidad",
-                             host, params["duracion_s"], params["espera_s"])
+                    log.info("[%s] pitido al identificar ACTIVO · tono %.2f s · amplitud %.2f · pausa %.0f s por identidad",
+                             host, params["duracion_s"], params["amplitud"], params["espera_s"])
         self._system_event(None, "inicio", f"nodo iniciado con {len(self.hosts)} cámara(s)")
         for host in self.hosts:
             # La configuración se lee antes de suscribirse: define si el tema

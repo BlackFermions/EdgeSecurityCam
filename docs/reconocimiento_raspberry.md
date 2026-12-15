@@ -18,8 +18,9 @@ cuatro reconocimientos por segundo. Se mantiene una sola solicitud en vuelo
 por trayectoria, las colas acotadas y el presupuesto SFace por cámara.
 
 La ventana empieza al observar por primera vez la trayectoria en la sesión;
-los fallos y las reapariciones no la renuevan. Al terminar, vuelve la espera
-progresiva acumulada (hasta 30 s). Una identidad ya decidida conserva su
+los fallos no la renuevan. Al terminar, vuelve la espera progresiva acumulada
+(hasta 30 s). Las recuperaciones tienen su propia ventana acotada, descrita
+abajo. Fuera de esas ventanas, una identidad decidida conserva su
 reverificación periódica. No se mantiene abierto el HD entre ráfagas.
 
 Esto elimina 2.75 s de espera programada entre los dos intentos de esa
@@ -35,6 +36,41 @@ Para desactivar este ajuste, poner `arranque_rapido_s=0` en `[camaras."IP".rostr
 y reiniciar. La versión previa es `a338597`, conservada en
 `backup/raspinstall-pre-rapido-20261215`; no cambia el TOML local ni el esquema
 de las bases al instalar o revertir este ajuste.
+
+## Trayectorias recuperadas
+
+La prueba de las 14:54:22 confirmó Diego (0.7545) en una trayectoria creada
+a las 14:47:48, recuperada por posición a las 14:54:08. La versión `3a9c607`
+solo aceleraba los primeros ocho segundos desde la creación: no se activó
+el modo rápido para esa trayectoria antigua. Esto impide usar su hora de
+creación como si fuese la entrada física de Diego.
+
+Una recuperación por posición, continuidad o apariencia ahora puede abrir
+una ventana facial de `arranque_rapido_s=8` s, con pausa de 0.25 s tras cada
+resultado. Se aplica también si la trayectoria estaba marcada desconocida
+o identificada. La posición corporal no confirma el nombre: se invalidan
+los votos y resultados de generaciones anteriores y se exigen coincidencias
+faciales nuevas con los mismos umbrales. La identidad histórica se conserva
+durante la reverificación; no prueba que la persona recuperada sea la misma.
+
+Los inicios de ventanas de recuperación de una misma trayectoria se separan
+al menos `recuperacion_pausa_s=30` s (y nunca menos que la duración de la
+ventana). Recuperaciones repetidas siguen invalidando la evidencia anterior,
+pero no prolongan la ventana ni adelantan la siguiente. Así, una trayectoria
+que se pierde continuamente no mantiene un modo rápido permanente. Los
+intentos en curso siguen acotados por las colas, generación y presupuesto
+existentes. Varias trayectorias o entradas continuas pueden elevar la CPU.
+
+Al confirmar o reconfirmar un nombre se cierra la ventana de recuperación.
+Reconfirmar el mismo nombre no genera otro evento de identificación ni otro
+pitido. Fuera de la ventana vuelve la política habitual. El journal muestra
+`búsqueda facial rápida reactivada` con el código de trayectoria.
+
+Este ajuste cubre la decisión facial al recuperar un cuerpo. No reemplaza
+el algoritmo geométrico de asociación ni demuestra que ya estén resueltos
+los recortes mal situados. Validar de nuevo entrada física, trayectoria,
+captura, nombre y sonido. Respaldo previo: `3a9c607`, etiqueta
+`backup/raspinstall-pre-recuperacion-20261215`.
 
 ## Captura y decisión
 

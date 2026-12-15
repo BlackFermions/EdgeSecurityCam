@@ -112,6 +112,66 @@ class InitialAcquisitionTests(unittest.TestCase):
 
 
 class RecheckTests(unittest.TestCase):
+    def test_old_pending_track_gets_fast_retries_after_recovery(self):
+        state = FaceState(first_seen=0, last_attempt=90, misses_in_row=8)
+        self.assertTrue(invalidate_evidence(state, 100, PARAMS))
+        self.assertTrue(should_attempt(state, 100, 120, PARAMS))
+        register_attempt(state, attempt(valid=False), 101.7, PARAMS)
+        self.assertFalse(should_attempt(state, 101.9, 120, PARAMS))
+        self.assertTrue(should_attempt(state, 102, 120, PARAMS))
+        self.assertEqual(state.first_seen, 0)
+
+    def test_repeated_recoveries_invalidate_votes_without_extending_window(self):
+        state = FaceState(first_seen=0)
+        self.assertTrue(invalidate_evidence(state, 100, PARAMS))
+        register_attempt(state, attempt('Diego', 0.55), 101, PARAMS)
+        self.assertFalse(invalidate_evidence(state, 103, PARAMS))
+        self.assertEqual(state.recovery_fast_until, 108)
+        self.assertEqual(state.last_recovery_fast, 100)
+        self.assertEqual(state.generation, 2)
+        self.assertFalse(state.votes)
+        self.assertFalse(invalidate_evidence(state, 129.9, PARAMS))
+        self.assertTrue(invalidate_evidence(state, 130, PARAMS))
+        self.assertEqual(state.recovery_fast_until, 138)
+
+    def test_unknown_track_can_recover_name_without_waiting_sixty_seconds(self):
+        state = FaceState(status=UNKNOWN, first_seen=0, last_attempt=90, decided_at=90)
+        invalidate_evidence(state, 100, PARAMS)
+        self.assertTrue(should_attempt(state, 100, 120, PARAMS))
+        register_attempt(state, attempt(None, 0.3), 101, PARAMS)
+        self.assertTrue(should_attempt(state, 101.3, 120, PARAMS))
+        self.assertEqual(register_attempt(state, attempt('Diego', 0.7), 103, PARAMS),
+                         (IDENTIFIED, 'Diego', 0.7))
+        self.assertFalse(should_attempt(state, 103.3, 120, PARAMS))
+
+    def test_same_name_reconfirmation_closes_boost_without_new_event(self):
+        state = FaceState(status=IDENTIFIED, name='Diego', first_seen=0,
+                          last_attempt=90, decided_at=90)
+        invalidate_evidence(state, 100, PARAMS)
+        self.assertTrue(should_attempt(state, 100, 120, PARAMS))
+        self.assertIsNone(register_attempt(state, attempt('Diego', 0.55), 101, PARAMS))
+        self.assertTrue(should_attempt(state, 101.3, 120, PARAMS))
+        self.assertIsNone(register_attempt(state, attempt('Diego', 0.56), 103, PARAMS))
+        self.assertEqual(state.name, 'Diego')
+        self.assertFalse(should_attempt(state, 105, 120, PARAMS))
+
+    def test_new_name_needs_fresh_votes_after_recovery(self):
+        state = FaceState(first_seen=0)
+        register_attempt(state, attempt('Diego', 0.55), 90, PARAMS)
+        invalidate_evidence(state, 100, PARAMS)
+        self.assertIsNone(register_attempt(state, attempt('Brayan', 0.55), 101, PARAMS))
+        self.assertEqual(register_attempt(state, attempt('Brayan', 0.56), 103, PARAMS),
+                         (IDENTIFIED, 'Brayan', 0.56))
+
+    def test_disabled_fast_mode_and_expired_windows_keep_normal_backoff(self):
+        state = FaceState(first_seen=0)
+        self.assertFalse(invalidate_evidence(state, 100, dict(PARAMS, arranque_rapido_s=0)))
+        invalidate_evidence(state, 100, PARAMS)
+        should_attempt(state, 100, 120, PARAMS)
+        register_attempt(state, attempt(valid=False), 107, PARAMS)
+        self.assertFalse(should_attempt(state, 108, 120, PARAMS))
+        self.assertEqual(current_wait(state, PARAMS, 108), 3)
+
     def test_early_recovery_does_not_consume_recheck_before_minimum_wait(self):
         state = FaceState(status=IDENTIFIED, name='Diego', last_attempt=10, decided_at=10, recheck=True)
         self.assertFalse(should_attempt(state, 10.5, 120, PARAMS))

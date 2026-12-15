@@ -10,14 +10,17 @@ Vatilon W51-TY, firmware V1.15.29-20250108, nodo piloto 192.168.100.109.
 El DESCRIBE RTSP con `Require: www.onvif.org/ver20/backchannel` anuncia
 `audio, sendonly, PCMU/8000`, control `audioback`. La prueba del 15-12-2026
 completó autenticación Digest, SETUP, PLAY, envío de 20 paquetes RTP/TCP y
-TEARDOWN. Esto comprueba el transporte; la audibilidad depende del altavoz
-y se confirma físicamente. Las consultas AudioOutputs ONVIF devuelven vacío
+TEARDOWN. El usuario confirmó que se escuchó durante la prueba de las
+14:54 del 15-12-2026, aunque bajo con la amplitud inicial. Las consultas AudioOutputs ONVIF devuelven vacío
 en este firmware: se usa directamente el canal RTSP que sí anuncia.
 
 No se cambian alarmas internas, volumen persistente, luces ni ajustes de
 detección de la cámara. Se abre una conexión de audio independiente del vídeo.
-El tono es de 880 Hz, amplitud digital moderada (12 %), con rampas de inicio
-y fin, 0.2 s de tono y 0.1 s de silencio a cada lado. No hay un bucle de sirena.
+El tono es de 880 Hz, amplitud digital configurable (35 % por defecto, antes
+12 % fijo), con rampas de inicio y fin, 0.2 s de tono y 0.1 s de silencio a
+cada lado. No hay un bucle de sirena. La amplitud de la señal es unas 2.9
+veces la anterior; esto no significa 2.9 veces de volumen percibido. Hay que
+volver a confirmar la audibilidad del ajuste junto a la cámara.
 
 Referencia del protocolo: [ONVIF Streaming, sección 5.3](https://www.onvif.org/specs/stream/ONVIF-Streaming-Spec.pdf).
 
@@ -29,6 +32,7 @@ En `config/camdetector.toml`:
 [camaras."192.168.100.109".pitido]
 activo = true
 duracion_s = 0.2
+amplitud = 0.35
 espera_s = 30.0
 ```
 
@@ -46,12 +50,15 @@ El reconocimiento y YOLO no esperan al altavoz ni reintentan tonos en bucle.
 ```bash
 cd ~/EdgeSecurityCam
 .venv/bin/python tools/pitido.py --camera 192.168.100.109
+.venv/bin/python tools/pitido.py --camera 192.168.100.109 --amplitud 0.35
 journalctl -u camdetector -f --grep='pitido| = '
 ```
 
 El comando manual envía un solo tono aunque el aviso automático esté
 desactivado, y no aplica la pausa por identidad. Para desactivar el automático,
 poner `activo=false` y reiniciar el servicio.
+`--amplitud` permite probar sin editar el TOML; el rango admitido es 0.05–0.8.
+Cambiar la amplitud no añade paquetes ni prolonga el aviso.
 
 ## Prueba de reconocimiento con escena vacía
 
