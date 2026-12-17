@@ -89,6 +89,9 @@
 
 # [defecto.pitido]            # altavoz de cámara; solo al confirmar un nombre
 # activo = false              # requiere retorno RTSP PCMU; no es alarma de movimiento
+# modo = "voz"                # voz fija "Persona autorizada"; "pitido" recupera el tono
+# archivo = "assets/audio/persona_autorizada.wav"
+# voz_amplitud = 0.70          # pico digital de la voz
 # duracion_s = 0.2
 # amplitud = 0.35            # antes fija en 0.12; no cambia el volumen persistente
 # espera_s = 30.0             # pausa por identidad aunque cambie de trayectoria

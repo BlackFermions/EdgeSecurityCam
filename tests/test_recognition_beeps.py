@@ -2,12 +2,44 @@ from types import SimpleNamespace
 import threading
 import unittest
 from unittest.mock import Mock
+from pathlib import Path
 
 from src.node import CamDetectorNode
 from src.outputs.beep import RecognitionBeeps
+from src.settings import CameraSettings
 
 
 class NotificationTests(unittest.TestCase):
+    def test_voice_notification_replaces_beep_in_background(self):
+        played=threading.Event()
+        class Voice:
+            def play_wav(self,path,stop,amplitude):
+                self.args=(path,amplitude)
+                played.set(); return 74
+            def beep(self,*args): raise AssertionError('No debe emitir pitido en modo voz')
+        voice=Voice()
+        worker=RecognitionBeeps({'cam':voice},{'cam':{'modo':'voz','archivo':'aviso.wav',
+                                  'voz_amplitud':0.7,'espera_s':30}})
+        with self.assertLogs('alarmas',level='INFO') as logs:
+            worker.start()
+            self.assertTrue(worker.notify('cam','Diego'))
+            self.assertTrue(played.wait(1))
+            self.assertFalse(worker.notify('cam','Diego'))
+            worker.close()
+        self.assertEqual(voice.args,(Path('aviso.wav'),0.7))
+        self.assertTrue(any('Persona autorizada' in line for line in logs.output))
+
+    def test_node_resolves_packaged_voice_independently_of_working_directory(self):
+        settings=CameraSettings('cam')
+        settings.set('pitido','activo',True,'test')
+        base=Path(__file__).resolve().parents[1]
+        node=CamDetectorNode(['cam'],'u','p',None,settings={'cam':settings},base_dir=base)
+        params=node._beeps._params['cam']
+        self.assertEqual(params['modo'],'voz')
+        self.assertEqual(Path(params['archivo']),base/'assets/audio/persona_autorizada.wav')
+        self.assertTrue(Path(params['archivo']).is_file())
+        node._beeps.close()
+
     def worker(self,beeper=None):
         self.now=0.0
         return RecognitionBeeps({'cam':beeper or Mock()},

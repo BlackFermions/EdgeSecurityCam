@@ -55,12 +55,18 @@ class CamDetectorNode:
         if sound_hosts:
             from src.outputs.beep import RecognitionBeeps
             from src.sources.camera_beep import CameraBeeper
+            sound_params = {host: self.settings[host].section("pitido") for host in sound_hosts}
+            for params in sound_params.values():
+                path = Path(params["archivo"])
+                if not path.is_absolute():
+                    path = (base_dir or Path(__file__).resolve().parents[1]) / path
+                params["archivo"] = str(path)
             self._beeps = RecognitionBeeps(
                 {host: CameraBeeper(host, username, password,
                                    path=self.settings[host].get("rostro", "hd_ruta"),
                                    amplitude=self.settings[host].get("pitido", "amplitud"))
                  for host in sound_hosts},
-                {host: self.settings[host].section("pitido") for host in sound_hosts})
+                sound_params)
         self._tracker = AlarmStateTracker()
         self._open_alarms: dict[tuple[str, str], str] = {}
         self._configs: dict[str, dict[str, Any]] = {}
@@ -117,8 +123,12 @@ class CamDetectorNode:
             for host in self.hosts:
                 params = self.settings[host].section("pitido")
                 if params["activo"]:
-                    log.info("[%s] pitido al identificar ACTIVO · tono %.2f s · amplitud %.2f · pausa %.0f s por identidad",
-                             host, params["duracion_s"], params["amplitud"], params["espera_s"])
+                    if params["modo"] == "voz":
+                        log.info("[%s] aviso de voz ACTIVO · Persona autorizada · amplitud %.2f · pausa %.0f s por identidad",
+                                 host, params["voz_amplitud"], params["espera_s"])
+                    else:
+                        log.info("[%s] pitido al identificar ACTIVO · tono %.2f s · amplitud %.2f · pausa %.0f s por identidad",
+                                 host, params["duracion_s"], params["amplitud"], params["espera_s"])
         self._system_event(None, "inicio", f"nodo iniciado con {len(self.hosts)} cámara(s)")
         for host in self.hosts:
             # La configuración se lee antes de suscribirse: define si el tema

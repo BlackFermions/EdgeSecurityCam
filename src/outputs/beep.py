@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 import queue
 import threading
 import time
@@ -40,13 +41,22 @@ class RecognitionBeeps(threading.Thread):
             except queue.Empty: continue
             if self._halt.wait(max(0,2-(self._clock()-last_sent.get(camera,float('-inf'))))): break
             try:
-                count=self._beepers[camera].beep(self._params[camera]['duracion_s'],self._halt)
+                params=self._params[camera]
+                voice=params.get('modo','pitido')=='voz'
+                if voice:
+                    count=self._beepers[camera].play_wav(Path(params['archivo']),self._halt,
+                                                         amplitude=params['voz_amplitud'])
+                else:
+                    count=self._beepers[camera].beep(params['duracion_s'],self._halt)
                 if count:
-                    log.info('[%s] pitido enviado al confirmar %s (%d paquetes PCMU)',camera,name,count)
+                    if voice:
+                        log.info('[%s] audio «Persona autorizada» enviado al confirmar %s (%d paquetes PCMU)',camera,name,count)
+                    else:
+                        log.info('[%s] pitido enviado al confirmar %s (%d paquetes PCMU)',camera,name,count)
                     last_sent[camera]=self._clock()
             except Exception as error:
                 # El fallo del altavoz no cambia identidad/veredicto ni bloquea el vídeo.
-                log.warning('[%s] no se pudo enviar el pitido (%s)',camera,type(error).__name__)
+                log.warning('[%s] no se pudo enviar el aviso de reconocimiento (%s)',camera,type(error).__name__)
 
     def close(self):
         self._halt.set()

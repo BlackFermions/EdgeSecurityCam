@@ -46,6 +46,10 @@ bash raspberry/instalar.sh --servicio --camara 192.168.100.109
 Selección de rostros, evaluación sin ampliar la galería y vuelta a la versión
 anterior: [reconocimiento en Raspberry](docs/reconocimiento_raspberry.md).
 
+El aviso de reconocimiento reproduce **«Persona autorizada»** en el altavoz
+de la cámara desde un WAV incluido, sin generar TTS en la Raspberry.
+Configuración, prueba manual y reversión al tono: [audio de reconocimiento](docs/pitido_camara.md).
+
 El registro (`logs/camdetector.log`) rota solo: 10 archivos de 5 MB como máximo.
 
 ## Integración de pruebas con el NOC

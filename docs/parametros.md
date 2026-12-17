@@ -150,7 +150,10 @@ flujo óptico) no se exponen: dependen del algoritmo, no de la cámara.
 
 | Parámetro | Defecto | Rango | Unidad | Qué hace | Cómo calibrar |
 |---|---|---|---|---|---|
-| `activo` | False | true / false |  | Emitir un tono en el altavoz de la cámara al confirmar una identidad; requiere retorno RTSP PCMU. |  |
+| `activo` | False | true / false |  | Emitir un aviso en el altavoz de la cámara al confirmar una identidad; requiere retorno RTSP PCMU. |  |
+| `modo` | voz | voz / pitido |  | Voz fija 'Persona autorizada' o tono de reconocimiento. |  |
+| `archivo` | assets/audio/persona_autorizada.wav | texto |  | WAV PCM16 mono a 8000 Hz (máximo 4 s), relativo al proyecto o absoluto. |  |
+| `voz_amplitud` | 0.7 | 0.05–0.8 | fracción digital | Pico digital de la voz fija; independiente de la amplitud del tono. |  |
 | `duracion_s` | 0.2 | 0.05–0.6 | s | Duración del tono (sin voz); se envía con breves silencios de inicio y fin. |  |
 | `amplitud` | 0.35 | 0.05–0.8 | fracción digital | Amplitud digital del tono; no modifica el volumen persistente del altavoz. | Antes era fija en 0.12; 0.35 aumenta la señal sin saturarla. Confirmar audibilidad junto a la cámara. |
 | `espera_s` | 30.0 | 5–600 | s | Pausa mínima por identidad y cámara, aunque cambie la trayectoria. |  |

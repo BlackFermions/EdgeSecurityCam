@@ -1,0 +1,9 @@
+{
+  "texto": "Persona autorizada",
+  "generador": "Windows System.Speech",
+  "voz": "Microsoft Helena Desktop",
+  "formato": "PCM s16le mono 8000 Hz",
+  "duracion_s": 1.26575,
+  "pico_digital": 0.7,
+  "sha256": "3dd334a7057dbd0e223a460bfd1d1a060e7edb1ae34c1916107056afeb321a75"
+}

@@ -1,18 +1,22 @@
-"""Pitido breve por ONVIF RTSP audio backchannel (G.711 PCMU, sin TTS).
+"""Audio breve por ONVIF RTSP audio backchannel (G.711 PCMU).
 
 Conexión independiente del vídeo, autenticación Digest y RTP sobre TCP.
 Solo se anuncia éxito de envío; la audibilidad se verifica físicamente.
 """
 from __future__ import annotations
 
+import array
 import hashlib
 import math
 import re
 import secrets
 import socket
 import struct
+import sys
 import threading
 import time
+import wave
+from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import parse_http_list, parse_keqv_list
 
@@ -41,6 +45,29 @@ def beep_audio(duration: float = 0.2, amplitude: float = 0.35) -> bytes:
     tone = bytes(mulaw(round(amplitude * 32767 * min(1, i / 80, (count - 1 - i) / 80)
                             * math.sin(2 * math.pi * 880 * i / 8000))) for i in range(count))
     return b'\xff' * 800 + tone + b'\xff' * 800
+
+
+def wave_audio(path: Path, amplitude: float = 0.7) -> bytes:
+    """WAV fijo PCM16 mono 8 kHz, máximo 4 s; sin decodificadores ni TTS."""
+    if not math.isfinite(amplitude) or not 0.05 <= amplitude <= 0.8:
+        raise ValueError('Amplitud de voz fuera de rango (0.05–0.8)')
+    if path.stat().st_size > 256 * 1024:
+        raise ValueError('Archivo de voz demasiado grande')
+    with wave.open(str(path), 'rb') as source:
+        if (source.getnchannels(), source.getsampwidth(), source.getframerate(), source.getcomptype()) != (1, 2, 8000, 'NONE'):
+            raise ValueError('La voz requiere WAV PCM16 mono a 8000 Hz')
+        count = source.getnframes()
+        if not 1 <= count <= 32000:
+            raise ValueError('La voz debe durar entre una muestra y 4 segundos')
+        data = source.readframes(count)
+    if len(data) != count * 2:
+        raise ValueError('Archivo de voz incompleto')
+    samples = array.array('h', data)
+    if sys.byteorder != 'little': samples.byteswap()
+    peak = max(abs(v) for v in samples)
+    if not peak: raise ValueError('El archivo de voz solo contiene silencio')
+    scale = amplitude * 32767 / peak
+    return b'\xff' * 800 + bytes(mulaw(round(v * scale)) for v in samples) + b'\xff' * 800
 
 
 class _Rtsp:
@@ -160,7 +187,15 @@ class CameraBeeper:
         self.amplitude = amplitude
 
     def beep(self, duration=0.2, stop=None):
-        audio = beep_audio(duration, self.amplitude)
+        return self.play_audio(beep_audio(duration, self.amplitude), stop)
+
+    def play_wav(self, path: Path, stop=None, amplitude=0.7):
+        return self.play_audio(wave_audio(path, amplitude), stop)
+
+    def play_audio(self, audio: bytes, stop=None):
+        """Envía PCMU a 8 kHz por una sesión propia y de duración acotada."""
+        if not isinstance(audio, bytes) or not 1 <= len(audio) <= 33600:
+            raise ValueError('Audio PCMU vacío o demasiado largo')
         stop = stop or threading.Event()
         if stop.is_set(): return 0
         uri = f'rtsp://{self.host}:{self.port}{self.path}'
@@ -190,13 +225,16 @@ class CameraBeeper:
                 started=time.monotonic(); packets=0
                 for offset in range(0,len(audio),160):
                     if stop.wait(max(0,started+offset/8000-time.monotonic())): break
+                    remaining = rtsp.deadline - time.monotonic()
+                    if remaining <= 0: raise CameraBeepError('Timeout de envío de audio')
+                    sock.settimeout(min(self.timeout, remaining))
                     payload=audio[offset:offset+160].ljust(160,b'\xff')
                     rtp=struct.pack('!BBHII',0x80,payload_type | (0x80 if offset==0 else 0),seq,timestamp,ssrc)+payload
                     sock.sendall(b'$'+bytes([channel])+struct.pack('!H',len(rtp))+rtp)
                     seq=(seq+1)&65535; timestamp=(timestamp+160)&0xffffffff; packets+=1
                 # Permitir que se reproduzca el último paquete antes de cerrar.
                 stop.wait(0.04)
-                return packets
+                return packets if not stop.is_set() else 0
             finally:
                 if rtsp.session:
                     try: rtsp.request('TEARDOWN',uri)
